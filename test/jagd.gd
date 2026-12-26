@@ -220,11 +220,11 @@ func reife() -> void:
 # 519 g/m² bei 1800, dazwischen eine Gerade. Ernteanteil 0,56 bis 0,73.
 func eichung() -> void:
 	print("-- Eichung")
-	for ziel: float in [120.0, 600.0, 1200.0, 1800.0]:
+	for ziel: float in [120.0, 300.0, 600.0, 900.0, 1200.0, 1500.0, 1800.0]:
 		var g := 0.0; var hi := 0.0; var lai := 0.0; var h := 0.0; var h0 := 0.0; var wl := 0.0
 		for s in 3:
 			var r := kammer(425.0); var p := GrowPflanze.new()
-			p.sorte = load("res://addons/grow_framework/sorten/white_widow.tres"); p.realismus = 2; p.sichtbar = false; p.saat = 500 + s
+			p.sorte = load("res://addons/grow_framework/sorten/white_widow.tres"); p.realismus = 2; p.sichtbar = false; p.saat = 900 + s   # andere Pflanzen als beim Eichen
 			p.steckling = true; p.topf_liter = 6.0; p.standflaeche = 0.09; r.add_child(p)
 			var g_ := func(q): if q.boden.feuchte() < 0.6: q.giesse(125.0 - q.wasser, 6.0, 1.9)
 			# Die Sorte im Versuch stand 81 Tage in der Blüte.
@@ -242,8 +242,6 @@ func eichung() -> void:
 			hi += p.bau.knospen_masse() / (p.bau.masse() - p.bau.m_wurzel) / 3.0
 			r.free()
 		var soll: float = 116.0 + (ziel - 120.0) * 403.0 / 1680.0
-		# Bei 120 µmol ist das Modell bekannt zu streng. Das bleibt als offener Punkt stehen.
-		if ziel < 200.0: print("OFFEN  Ertrag bei 120 µmol: %.0f g/m², gemessen %.0f" % [g, soll]); continue
-		pr("Ertrag bei %d µmol" % ziel, absf(g / soll - 1.0) < 0.25, "%.0f g/m², gemessen %.0f. Ernteanteil %.2f, LAI %.1f, Höhe %.2f -> %.2f m" % [g, soll, hi, lai, h0, h])
+		pr("Ertrag bei %d µmol" % ziel, absf(g / soll - 1.0) < 0.2, "%.0f g/m², gemessen %.0f. Ernteanteil %.2f, LAI %.1f, Höhe %.2f -> %.2f m" % [g, soll, hi, lai, h0, h])
 
 func _m(p: GrowPflanze) -> String: return "Blatt %.1f Stamm %.1f Wurzel %.1f Knospen %.1f Reserve %.1f LAI %.1f Bilanz %.2f Mangel %.2f Saft %.2f Knoten %d" % [p.bau.m_blatt, p.bau.m_stamm, p.bau.m_wurzel, p.bau.knospen_masse(), p.bau.reserve, p.bau.lai(), p.bau.letzte_bilanz, p.mangel, p.saft, p.bau.knoten_zahl()]

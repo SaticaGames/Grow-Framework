@@ -28,12 +28,17 @@ const SCHLUCK:= 0.62       # wie stark das Laub Licht schluckt (Beer-Lambert)
 const SLA:= 0.022          # m² Blatt je Gramm Trockenmasse
 const G_JE_MOL:= 30.0      # Gramm Zucker je mol CO2
 const BAU_WIRKUNG:= 0.70   # was beim Bauen vom Zucker als Gewebe übrig bleibt
-# Geeicht am Lichtversuch von Rodriguez-Morrison u.a. 2021 (siehe test/jagd.gd).
-# Eine freistehende Pflanze nutzt ihr Licht fast voll. Im dichten Bestand kommt nur etwa
-# die Drittel dessen heraus, was die Blattwerte allein ergeben: Blätter kleben übereinander,
-# Licht trifft Stängel und Töpfe, und unten ist die Luft verbraucht.
+# Geeicht am Lichtversuch von Rodriguez-Morrison u.a. 2021 (siehe test/jagd.gd), an sieben
+# Stufen von 120 bis 1800 µmol. Eine freistehende Pflanze nutzt ihr Licht fast voll. Im dichten
+# Bestand geht viel verloren: Blätter kleben übereinander, Licht trifft Stängel und Töpfe,
+# und unten ist die Luft verbraucht. Wie viel, hängt am Licht: Ist es dunkel, ist kein Blatt
+# satt und fast alles kommt an. Ab etwa 500 µmol sind die oberen Blätter satt und verschwenden.
+# Die Form ist angepasst, nicht gemessen.
 const EICHUNG_FREI:= 0.95
-const EICHUNG_DICHT:= 0.37
+const DICHT_GRUND:= 0.277
+const DICHT_DUNKEL:= 0.758
+const DICHT_ABFALL:= 143.7   # µmol
+const DICHT_HELL:= 0.047     # je 1000 µmol
 const KNOSPE_WIRKUNG:= 0.80 # Knospen kosten mehr: Harz und Öl sind teuer
 const ERHALT_BLATT:= 0.009
 const ERHALT_STAMM:= 0.006
@@ -282,7 +287,7 @@ func rechne(tage: float, u: Dictionary) -> void:
 	fk *= clampf(1.6 - (m_blatt + m_stamm + kn * 0.5) / maxf(m_wurzel, 0.02) / 16.0, 0.25, 1.0)
 	# Kann sie den Zucker nicht verbauen, macht sie die Fotosynthese langsamer.
 	fk *= clampf(1.6 - reserve / maxf(gesamt * 0.22, 0.1), 0.25, 1.0)
-	var zucker:= _blaetter(tage, hell, oben, fk, _f_temp(temp)) * 86400.0 * 1e-6 * G_JE_MOL * BAU_WIRKUNG * lerpf(EICHUNG_FREI, EICHUNG_DICHT, clampf(m_blatt * _sla / flaeche / 2.6, 0.0, 1.0)) * tage
+	var zucker:= _blaetter(tage, hell, oben, fk, _f_temp(temp)) * 86400.0 * 1e-6 * G_JE_MOL * BAU_WIRKUNG * lerpf(EICHUNG_FREI, dicht(k_lichtm[_reihe[0]] if _reihe.size() > 0 else 0.0), clampf(m_blatt * _sla / flaeche / 2.6, 0.0, 1.0)) * tage
 	# 2. Atmung, Tag und Nacht.
 	var kosten:= tage * pow(2.0, (temp - 25.0) / 10.0) * (m_blatt * ERHALT_BLATT + _lebendig(m_stamm) * ERHALT_STAMM + _lebendig(m_wurzel) * ERHALT_WURZEL + kn * ERHALT_KNOSPE)
 	schritt_bilanz = zucker - kosten
@@ -311,6 +316,9 @@ func rechne(tage: float, u: Dictionary) -> void:
 		_taeglich(_tag_uhr, u)
 		_tag_uhr = 0.0
 		tag_bilanz = 0.0
+
+# Wie viel vom Licht ein dichter Bestand verwertet, je nach Licht an der Krone.
+static func dicht(l: float) -> float: return minf(DICHT_GRUND + DICHT_DUNKEL * exp( - l / DICHT_ABFALL) + DICHT_HELL * l / 1000.0, EICHUNG_FREI)
 
 # Altes Holz lebt kaum noch und kostet fast nichts mehr.
 static func _lebendig(g: float) -> float: return g if g < 25.0 else 25.0 * pow(g / 25.0, 0.55)
