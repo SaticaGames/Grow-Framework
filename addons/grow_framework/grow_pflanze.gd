@@ -892,6 +892,7 @@ func baue_auf() -> void :
     bau.wuchs_sorte = clampf(gen("wuchs"), 0.5, 1.5)
     bau.hoehe_sorte = clampf(gen("hoehe") / 0.78, 0.4, 2.0)
     bau.ertrag_sorte = clampf(gen("ertrag") / 80.0, 0.4, 1.6)
+    bau.bestand_sorte = sorte.bestand
     boden = GrowBoden.neu(substrat.id, topf_liter, raffer())
     if steckling:
         # Ein Steckling hat vier Knoten mit Blättern, aber noch so gut wie keine Wurzel.

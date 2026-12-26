@@ -13,6 +13,9 @@ extends Resource
 @export var thc:= 18.0
 @export var harz:= 1.0
 @export_range(0.0, 1.0) var schimmelfest:= 0.5
+## Leistung im dichten Bestand. 1 ist die eher schwache Sorte der Eichstudie von 2021.
+## Ertragreiche Sorten im Profianbau liegen bei 2 bis 3 (siehe BOTANIK.md).
+@export_range(0.5, 3.5, 0.05) var bestand:= 1.0
 @export_range(12.0, 16.0, 0.25) var tag_max:= 14.0
 @export var auto_bluete:= false
 @export_enum("Hell", "Dunkel", "Lila") var blatt:= 0
@@ -23,8 +26,8 @@ extends Resource
 @export var eltern:= PackedStringArray()
 # Das Erbgut der Linie. Leer heißt: wird beim ersten Gebrauch aus den Werten oben erzeugt.
 var genom: = {}
-const VERERBT:= ["bluete_tage", "wuchs", "ertrag", "hoehe", "geruch", "thc", "harz", "schimmelfest"]
-const FELDER:= ["name", "info", "zuechter", "bluete_tage", "wuchs", "ertrag", "hoehe", "geruch", "preis", "thc", "harz", "schimmelfest", "auto_bluete", "tag_max", "blatt", "knospe", "streuung", "generation", "eltern"]
+const VERERBT:= ["bluete_tage", "wuchs", "ertrag", "hoehe", "geruch", "thc", "harz", "schimmelfest", "bestand"]
+const FELDER:= ["name", "info", "zuechter", "bluete_tage", "wuchs", "ertrag", "hoehe", "geruch", "preis", "thc", "harz", "schimmelfest", "bestand", "auto_bluete", "tag_max", "blatt", "knospe", "streuung", "generation", "eltern"]
 
 
 # Das Erbgut dieser Linie, bei Bedarf erzeugt.

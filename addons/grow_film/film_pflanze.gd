@@ -44,7 +44,8 @@ func starte(v: FilmVergleich, licht: float) -> void:
 	_ppf = l.ppf * licht / raum.ppfd(0.0, 0.0)
 	l.ppf = _ppf * veg_licht / licht
 	pflanze = GrowPflanze.new()
-	pflanze.sorte = v.sorte if v.sorte else load("res://addons/grow_framework/sorten/white_widow.tres")
+	pflanze.sorte = (v.sorte if v.sorte else load("res://addons/grow_framework/sorten/white_widow.tres")).duplicate()
+	pflanze.sorte.bestand = v.bestand
 	pflanze.realismus = GrowPflanze.Realismus.BOTANISCH
 	pflanze.topf_liter = v.topf_liter
 	if v.hydro: pflanze.substrat = GrowSubstrat.nach("hydro")

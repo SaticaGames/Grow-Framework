@@ -11,6 +11,8 @@ extends Resource
 ## Licht an der rechten Pflanze
 @export_range(200, 1700, 50) var licht_rechts := 1200.0
 @export var sorte: GrowSorte
+## Wie ertragreich die Sorte im dichten Bestand ist. 1 = Eichstudie, 2 bis 3 = Profisorten
+@export_range(0.5, 3.5, 0.05) var bestand := 1.0
 ## Statt Erde ein belüfteter Tank, wie in vielen Versuchen
 @export var hydro := false
 @export var topf_liter := 6.0

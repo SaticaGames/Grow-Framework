@@ -102,6 +102,8 @@ var saat:= 1
 var wuchs_sorte:= 1.0
 var hoehe_sorte:= 1.0
 var ertrag_sorte:= 1.0
+# Wie gut die Sorte im dichten Bestand ihr Licht nutzt. 1 = die Sorte der Eichstudie.
+var bestand_sorte:= 1.0
 var _rng:= RandomNumberGenerator.new()
 var _sla:= SLA
 var _tag_uhr:= 0.0
@@ -287,7 +289,7 @@ func rechne(tage: float, u: Dictionary) -> void:
 	fk *= clampf(1.6 - (m_blatt + m_stamm + kn * 0.5) / maxf(m_wurzel, 0.02) / 16.0, 0.25, 1.0)
 	# Kann sie den Zucker nicht verbauen, macht sie die Fotosynthese langsamer.
 	fk *= clampf(1.6 - reserve / maxf(gesamt * 0.22, 0.1), 0.25, 1.0)
-	var zucker:= _blaetter(tage, hell, oben, fk, _f_temp(temp)) * 86400.0 * 1e-6 * G_JE_MOL * BAU_WIRKUNG * lerpf(EICHUNG_FREI, dicht(k_lichtm[_reihe[0]] if _reihe.size() > 0 else 0.0), clampf(m_blatt * _sla / flaeche / 2.6, 0.0, 1.0)) * tage
+	var zucker:= _blaetter(tage, hell, oben, fk, _f_temp(temp)) * 86400.0 * 1e-6 * G_JE_MOL * BAU_WIRKUNG * lerpf(EICHUNG_FREI, minf(dicht(k_lichtm[_reihe[0]] if _reihe.size() > 0 else 0.0) * bestand_sorte, EICHUNG_FREI), clampf(m_blatt * _sla / flaeche / 2.6, 0.0, 1.0)) * tage
 	# 2. Atmung, Tag und Nacht.
 	var kosten:= tage * pow(2.0, (temp - 25.0) / 10.0) * (m_blatt * ERHALT_BLATT + _lebendig(m_stamm) * ERHALT_STAMM + _lebendig(m_wurzel) * ERHALT_WURZEL + kn * ERHALT_KNOSPE)
 	schritt_bilanz = zucker - kosten
@@ -656,7 +658,7 @@ func schaden(art: String, staerke: float, oben:= true) -> void:
 const GANZ:= ["t_knoten", "t_nr", "k_trieb", "k_nr", "k_vor", "k_zeichen"]
 const BYTE:= ["t_leben", "t_spitze", "t_fest", "k_leben", "k_pollen"]
 const KOMMA:= ["t_winkel", "t_azimut", "t_waerme", "t_kraft", "k_intern", "k_isoll", "k_alter", "k_blatt", "k_soll", "k_n", "k_mangel", "k_licht", "k_lichtm", "k_schaden", "k_knospe", "k_reife", "_sink"]
-const ZAHLEN:= ["_sla", "_tag_uhr", "_sink_summe", "m_wurzel", "m_stamm", "m_blatt", "reserve", "flaeche", "hoehe", "ausladung", "saat_vorrat", "bluete_an", "stretch", "reife_uhr", "laub_hoch", "letzte_bilanz", "tag_bilanz", "saat", "wuchs_sorte", "hoehe_sorte", "ertrag_sorte"]
+const ZAHLEN:= ["_sla", "_tag_uhr", "_sink_summe", "m_wurzel", "m_stamm", "m_blatt", "reserve", "flaeche", "hoehe", "ausladung", "saat_vorrat", "bluete_an", "stretch", "reife_uhr", "laub_hoch", "letzte_bilanz", "tag_bilanz", "saat", "wuchs_sorte", "hoehe_sorte", "ertrag_sorte", "bestand_sorte"]
 
 func speichern() -> Dictionary:
 	var d:= {"vorrat": vorrat.duplicate(), "rng": str(_rng.state)}

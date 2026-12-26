@@ -40,7 +40,7 @@ func _ready() -> void:
 	GrowPflanze.zeitmassstab = 7.0
 	GrowPflanze.bonus = {"schimmel": 0.0, "plage": 0.0}
 	seed(5)
-	flaechenlicht(); eichung(); duenger(); naehr(); hydro(); schnitt(); maenner(); trocknen(); wetter(); speichern(); alte_griffe(); tempo_(); reife()
+	flaechenlicht(); eichung(); sorten_im_bestand(); duenger(); naehr(); hydro(); schnitt(); maenner(); trocknen(); wetter(); speichern(); alte_griffe(); tempo_(); reife()
 	print("==== %d Fehler" % schlecht)
 	get_tree().quit()
 # Hershkowitz, Westmoreland, Bugbee 2025: EC 2 gegen 4 kein Unterschied, keine Schäden.
@@ -66,6 +66,40 @@ func duenger() -> void:
 	var r2 := kammer(); var p2 := neu(r2); lauf(p2, 24.0); r2.lichtstunden = 12.0; lauf(p2, 45.0)
 	pr("Normal gedüngt: kein falscher Salzalarm", p2.probleme().filter(func(x): return x[0].begins_with("Salz")).is_empty(), str(p2.probleme()))
 	r2.free()
+# Zwei Studien, an denen nicht geeicht wurde. Ertragreiche Sorten nutzen den dichten Bestand
+# zwei- bis dreimal besser als die der Eichstudie. plan: Licht und Tage im Wachstum,
+# Tageslänge, Tage Blüte.
+func sorten_im_bestand() -> void:
+	print("-- Andere Sorten im Bestand")
+	var ll := [600.0, 21.0, 16.0, 45.0]
+	for v in [["Llewellyn 2022", 600.0, 2.05, ll, 0.105, 276.0], ["Llewellyn 2022", 800.0, 2.05, ll, 0.105, 372.0], ["Llewellyn 2022", 1000.0, 2.05, ll, 0.105, 447.0], ["Hershkowitz 2025", 923.0, 2.35, [425.0, 14.0, 18.0, 56.0], 0.05, 640.0]]:
+		var g := 0.0
+		for q in 4: g += versuch(v[1], q, v[2], v[3], v[4]).g_m2 / 4.0
+		pr("%s bei %d µmol, bestand %.2f" % [v[0], v[1], v[2]], absf(g / v[5] - 1.0) < 0.12, "%.0f g/m², gemessen %.0f" % [g, v[5]])
+func versuch(ppfd: float, s: int, best: float, plan: Array, flaeche: float) -> Dictionary:
+	seed(9)
+	var r := GrowRaum.new(); r.groesse = Vector3(1.0, 2.2, 1.0)
+	var l := GrowLampe.new(); l.ppf = 400.0; l.waerme = 0.0
+	r.lampe = l; r.lampen_zahl = 4; r.lampen_abstand = 60.0; r.abluft = 3; r.entfeuchter = 1
+	r.tank = GrowTank.new(); r.tank.zulauf = true; r.tank.kuehlung = true
+	r.lichtstunden = plan[2]
+	add_child(r)
+	var eins := l.ppf / r.ppfd(0, 0)
+	var p := GrowPflanze.new()
+	p.sorte = load('res://addons/grow_framework/sorten/white_widow.tres').duplicate(); p.sorte.bestand = best; p.realismus = 2; p.sichtbar = false; p.saat = 900 + s
+	p.steckling = true; p.feminisiert = true; p.standflaeche = flaeche; p.substrat = GrowSubstrat.nach('hydro'); r.add_child(p)
+	p.pheno['bluete_tage'] = plan[3] / 7.0 / p.sorte.bluete_tage
+	z().minute = 480.0
+	for i in int(14 + plan[1] + plan[3]) * 24:
+		var tag := i / 24.0 - 14.0
+		l.ppf = eins * (100.0 if tag < 0.0 else (plan[0] if tag < plan[1] else ppfd))
+		if tag >= plan[1]: r.lichtstunden = 12.0
+		r.temp = 26.0; r.feuchte = 80.0 if tag < 0.0 else 60.0
+		if i % 72 == 0: r.tank.leere(); r.tank.fuelle(40.0, 5.8, 2.0)
+		z().minute += 60.0
+		r._schritt(60.0); p._schritt(60.0)
+	var d := {'g_m2': p.ertrag() / flaeche, 'HI': p.bau.knospen_masse() / (p.bau.masse() - p.bau.m_wurzel), 'LAI': p.bau.lai()}
+	r.free(); return d
 func naehr() -> void:
 	var laub := {}
 	var hoch := 0.0

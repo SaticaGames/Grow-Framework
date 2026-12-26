@@ -70,6 +70,26 @@ Geeicht ist der Kern an einem echten Versuch (Rodriguez-Morrison u.a. 2021), der
 - Nährstoffaufnahme, Bodenleben, Trocknungskurve und Freiland sind auf plausible Werte
   gestellt, nicht an einem Versuch geprüft.
 
+## Sorten sind sehr verschieden
+
+Die Studien liegen weit auseinander, und die Eichstudie ist die niedrigste. Je Mol Licht:
+Rodriguez-Morrison 2021 rund 0,10 g, Llewellyn 2022 rund 0,23 g, Westmoreland 2021
+0,22 bis 0,36 g. Woran das liegt, ist nicht geklärt `[unsicher]`, Sorte und Haltung kommen
+beide in Frage. Im Framework ist es ein Wert der Sorte: `sorte.bestand`.
+
+| Studie | `bestand` | gemessen | Modell |
+|---|---|---|---|
+| Llewellyn 2022, 600 / 800 / 1000 µmol | 2,05 | rund 276 / 372 / 447 g/m² | 290 / 360 / 432 g/m² |
+| Hershkowitz 2025, 923 µmol | 2,35 | 640 g/m² | 640 g/m² |
+
+- An diesen Studien wurde nur `bestand` eingestellt, sonst nichts. Der Verlauf über das Licht
+  ergibt sich.
+- Die g/m² von Llewellyn sind aus Gramm je Pflanze und rund 10 Pflanzen je m² gerechnet.
+- Offen: Der Ernteanteil ist zu niedrig (Modell 0,34 bis 0,39, gemessen 0,58 bis 0,61). Die
+  Modellpflanze steckt zu viel in Blatt und Stiel.
+- Offen: Erde, Coco und Tank bringen im Modell bei guter Pflege gleich viel.
+- Voreingestellt ist 1, damit bestehende Spiele gleich bleiben.
+
 ## Dünger
 
 | Versuch | gemessen | Modell |

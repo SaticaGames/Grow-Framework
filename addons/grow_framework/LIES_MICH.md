@@ -11,6 +11,8 @@ anderen Spiel. Die Recherche dahinter steht in `PFLANZE.md`.
 - **Fehler behoben:** Normal gedüngte Pflanzen meldeten "Salz im Topf: spülen" als Notfall.
 - **Flächenlicht.** `lampe.masse = Vector2(1.0, 1.0)` rechnet die Lampe in echter Größe und
   spiegelt das Licht an den Zeltwänden (`raum.wand_wirft`). Ohne `masse` bleibt alles wie vorher.
+- **Sorten im dichten Bestand.** `sorte.bestand` sagt, wie ertragreich eine Sorte in der Halle ist.
+  1 ist die schwache Sorte der Eichstudie, Profisorten liegen bei 2 bis 3.
 - **Feine Blüten.** `GrowBild.fein = true` für Nahaufnahmen, `GrowBild.ruhig = true` für
   Zeitraffer ohne Springen. Beides ist im Spiel aus und kostet dort nichts.
 - **Filme.** Der Ordner `addons/grow_film` macht Hochformat-Videos aus dem Framework.
