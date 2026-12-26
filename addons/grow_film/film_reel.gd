@@ -25,11 +25,7 @@ func _ready() -> void:
 	GrowBild.ruhig = true
 	GrowBild.fein = true
 	GrowBild._mat.clear()
-	T = {"haken": 0.0, "aufbau": 4.2, "wuchs": 7.8}
-	T["nah"] = T.wuchs + vorlage.zeitraffer_sekunden
-	T["ergebnis"] = T.nah + 3.6
-	T["fazit"] = T.ergebnis + 9.0
-	gesamt = T.fazit + 7.6
+	_zeiten()
 	var px := vorlage.pixel
 	for s in 2:
 		var k := FilmKammer.new()
@@ -49,9 +45,20 @@ func _ready() -> void:
 		_flaechen.append(tr)
 	_malschicht()
 	_vorrechnen()
-	var text := FilmText.new()
-	text.schreibe(self)
+	_texte()
 	_regie()
+
+# Wann welcher Abschnitt beginnt. Andere Vorlagen überschreiben das.
+func _zeiten() -> void:
+	T = {"haken": 0.0, "aufbau": 4.2, "wuchs": 7.8}
+	T["nah"] = T.wuchs + vorlage.zeitraffer_sekunden
+	T["ergebnis"] = T.nah + 3.6
+	T["fazit"] = T.ergebnis + 9.0
+	gesamt = T.fazit + 7.6
+
+# Was an einer Seite anders ist, außer dem Licht.
+func _richte(_f: FilmPflanze, _s: int) -> void: pass
+func _texte() -> void: FilmText.new().schreibe(self)
 
 func licht(s: int) -> float: return vorlage.licht_links if s == 0 else vorlage.licht_rechts
 func faktor_licht() -> float: return vorlage.licht_rechts / vorlage.licht_links
@@ -66,6 +73,7 @@ func _neue(v: FilmVergleich, s: int) -> FilmPflanze:
 	var f := FilmPflanze.new()
 	kammern[s].setze(f)
 	f.starte(v, licht(s))
+	_richte(f, s)
 	return f
 
 func _lauf(v: FilmVergleich, merken: bool) -> Array:
@@ -217,6 +225,8 @@ func _nah(t: float) -> void:
 	for s in 2: _text(zahl(ende[s].gramm) + " g", B * (0.25 + 0.5 * s), 1330, 108, [BLAU, GELB][s], 1, 16)
 	_graph(Rect2(80, 1440, 800, 140))
 
+func _deckt() -> bool: return absf(ende[0].gramm / maxf(ende[1].gramm, 0.01) - 1.0) < 0.03
+
 func _graph(r: Rect2) -> void:
 	_text("Blüten, getrocknet (Gramm je Pflanze)", r.position.x, r.position.y - 26, 40, LEISE)
 	var tage := float(vorlage.veg_tage + vorlage.bluete_tage)
@@ -232,7 +242,7 @@ func _graph(r: Rect2) -> void:
 			if w.tag > _tag_jetzt: break
 			pk.append(Vector2(r.position.x + r.size.x * w.tag / tage, r.end.y - r.size.y * w.gramm / top))
 		if pk.size() > 1:
-			_oben.draw_polyline(pk, f, 7.0)
+			_oben.draw_polyline(pk, f, 17.0 if s == 0 and _deckt() else 7.0)   # liegen beide Kurven aufeinander, sieht man so noch beide
 			var e := pk[pk.size() - 1]
 			_oben.draw_rect(Rect2(e - Vector2(9, 9), Vector2(18, 18)), f)
 	_text("Tag 0", r.position.x, r.end.y + 38, 32, LEISE)

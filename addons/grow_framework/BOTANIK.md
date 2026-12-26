@@ -52,17 +52,35 @@ Geeicht ist der Kern an einem echten Versuch (Rodriguez-Morrison u.a. 2021), der
 
 | Licht | gemessen (Gerade) | Modell |
 |---|---|---|
-| 120 µmol | 116 g/m² | 39 g/m² |
-| 600 µmol | 231 g/m² | 280 g/m² |
-| 1200 µmol | 375 g/m² | 444 g/m² |
-| 1800 µmol | 519 g/m² | 573 g/m² |
+| 120 µmol | 116 g/m² | 94 g/m² |
+| 300 µmol | 159 g/m² | 138 g/m² |
+| 600 µmol | 231 g/m² | 190 g/m² |
+| 900 µmol | 303 g/m² | 258 g/m² |
+| 1200 µmol | 375 g/m² | 327 g/m² |
+| 1500 µmol | 447 g/m² | 401 g/m² |
+| 1800 µmol | 519 g/m² | 471 g/m² |
 
-- Bei sehr wenig Licht ist das Modell zu streng. Das ist offen.
-- Der Eichfaktor (0,95 frei stehend, 0,37 im dichten Bestand) ist angepasst, nicht gemessen.
+- Die Modellwerte stammen von anderen Pflanzen als denen, an denen geeicht wurde. An den
+  Eichpflanzen selbst liegt der Fehler im Mittel bei 3 %.
+- Seit 3.6 hängt der Verlust im dichten Bestand am Licht. Vorher kamen bei 120 µmol nur 39 g/m²
+  heraus. Unter 120 µmol gibt es keine Messung, dort nichts darauf geben.
+- Der Eichfaktor (0,95 frei stehend, im dichten Bestand `GrowAufbau.dicht()`) ist angepasst, nicht gemessen.
 - Einzelne Handgriffe sind NICHT geeicht. Im Modell bringt Toppen gleich viel Ertrag bei
   gleichmäßigeren Knospen, Entlauben macht gleichmäßiger, Schwazzing kostet zwei Drittel.
 - Nährstoffaufnahme, Bodenleben, Trocknungskurve und Freiland sind auf plausible Werte
   gestellt, nicht an einem Versuch geprüft.
+
+## Dünger
+
+| Versuch | gemessen | Modell |
+|---|---|---|
+| EC 2 gegen EC 4, Wassertank | kein Unterschied | kein Unterschied |
+| EC 12 statt normal | etwa ein Drittel des Ertrags | 31 % |
+
+Quellen: Hershkowitz, Westmoreland, Bugbee 2025 (Frontiers in Plant Science 16:1433985), darin
+zitiert Baas & Wijnen 2023. Vorher verbrannte die Pflanze schon ab EC 3,2. Beide Versuche liefen
+ohne Erde. In Erde ist der Wert `[unsicher]`. Wer es im Spiel strenger will:
+`GrowPflanze.bonus["salz"] = 1.5`.
 
 ## Nährstoffe
 

@@ -9,3 +9,7 @@ extends Resource
 @export var breite:= 0.0
 @export var dimmbar:= false
 @export var farbe:= Color(1, 0.85, 0.6)
+## Echte Größe der leuchtenden Fläche in Metern. Null heißt: wie bisher als Punkt mit
+## Unschärfe (breite). Mit Größe rechnet der Raum jede Stelle der Lampe einzeln und
+## spiegelt das Licht an den Zeltwänden.
+@export var masse:= Vector2.ZERO

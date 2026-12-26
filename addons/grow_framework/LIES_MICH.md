@@ -1,7 +1,20 @@
-# Grow Framework 3.3
+# Grow Framework 3.6
 
 Anbau, Zucht und Haschisch als Addon für Godot 4.3 oder neuer. Es braucht nichts aus einem
 anderen Spiel. Die Recherche dahinter steht in `PFLANZE.md`.
+
+## Neu in 3.6
+
+- **Schwachlicht neu geeicht.** Bei 120 µmol kamen 39 statt gemessener 116 g/m² heraus.
+- **Dünger an Studien angepasst.** Bis EC 4 passiert nichts, bei EC 12 bleibt ein Drittel.
+  Gilt nur für die Stufe BOTANISCH.
+- **Fehler behoben:** Normal gedüngte Pflanzen meldeten "Salz im Topf: spülen" als Notfall.
+- **Flächenlicht.** `lampe.masse = Vector2(1.0, 1.0)` rechnet die Lampe in echter Größe und
+  spiegelt das Licht an den Zeltwänden (`raum.wand_wirft`). Ohne `masse` bleibt alles wie vorher.
+- **Feine Blüten.** `GrowBild.fein = true` für Nahaufnahmen, `GrowBild.ruhig = true` für
+  Zeitraffer ohne Springen. Beides ist im Spiel aus und kostet dort nichts.
+- **Filme.** Der Ordner `addons/grow_film` macht Hochformat-Videos aus dem Framework.
+  Spiele brauchen ihn nicht.
 
 ## Neu in 2.1: Bedienung und Spielablauf
 

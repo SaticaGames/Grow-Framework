@@ -167,7 +167,7 @@ var _feld: PackedFloat32Array = PackedFloat32Array()
 var _feld_k: = ""
 
 func _feld_schluessel() -> String:
-    return str(lampen_plaetze.hash()) + "|%d|%.1f|%.2f|%s|%.2f|%.2f|%d|%.0f|%.2f" % [lampen_zahl, lampen_abstand, dimm(), "%s/%.1f/%.2f" % [lampe.get_instance_id(), lampe.ppf, lampe.breite] if lampe else "-", groesse.x, groesse.z, 1 if zu else 0, sonne_max, bewoelkt]
+    return str(lampen_plaetze.hash()) + str(lampe.masse if lampe else 0) + "|%d|%.1f|%.2f|%s|%.2f|%.2f|%d|%.0f|%.2f" % [lampen_zahl, lampen_abstand, dimm(), "%s/%.1f/%.2f" % [lampe.get_instance_id(), lampe.ppf, lampe.breite] if lampe else "-", groesse.x, groesse.z, 1 if zu else 0, sonne_max, bewoelkt]
 
 func _baue_feld() -> void:
     var k: = _feld_schluessel()
@@ -182,7 +182,7 @@ func _baue_feld() -> void:
 func ppfd(x:= 0.0, z:= 0.0) -> float:
     if wetter or licht != Licht.LAMPE: return _ppfd_genau(x, z)
     if lampe == null: return 0.0
-    if lampen_zahl <= 4: return _ppfd_genau(x, z)
+    if lampen_zahl <= 4 and lampe.masse == Vector2.ZERO: return _ppfd_genau(x, z)
     _baue_feld()
     var fx: = clampf((x / maxf(groesse.x, 0.01) + 0.5) * (FELD - 1), 0.0, FELD - 1.001)
     var fz: = clampf((z / maxf(groesse.z, 0.01) + 0.5) * (FELD - 1), 0.0, FELD - 1.001)
@@ -208,7 +208,38 @@ func _ppfd_genau(x:= 0.0, z:= 0.0) -> float:
     if lampe == null: return 0.0
     return _lampen_ppfd(x, z)
 
+# Wie viel Licht die Zeltwand zurückwirft. Weiße Folie und Mylar liegen neu bei 80 bis 90 %.
+@export_range(0.0, 0.95) var wand_wirft:= 0.8
+
+# Flächenlicht: Die Lampe wird in Felder zerlegt, jedes strahlt nach Lambert. Wände im Zelt
+# sind Spiegelbilder der Lampe, erst einmal, in den Ecken zweimal gespiegelt.
+func _flaechen_ppfd(x: float, z: float) -> float:
+    var h:= maxf(lampen_abstand / 100.0, 0.05)
+    var nx:= clampi(ceili(lampe.masse.x / 0.18), 1, 7)
+    var nz:= clampi(ceili(lampe.masse.y / 0.18), 1, 7)
+    var je: float = lampe.ppf * dimm() / float(nx * nz) / PI * h * h
+    var spiegel:= groesse.x * groesse.z < 9.0
+    var w:= wand_wirft if zu else wand_wirft * 0.6
+    var s:= 0.0
+    for k in lampen_orte():
+        for i in nx:
+            var lx: float = k.x + ((i + 0.5) / nx - 0.5) * lampe.masse.x
+            for j in nz:
+                var lz: float = k.y + ((j + 0.5) / nz - 0.5) * lampe.masse.y
+                if not spiegel:
+                    var r2: float = (x - lx) * (x - lx) + (z - lz) * (z - lz) + h * h
+                    s += je / (r2 * r2)
+                    continue
+                for a in 3:
+                    var ax: float = [lx, groesse.x - lx, - groesse.x - lx][a]
+                    for b in 3:
+                        var bz: float = [lz, groesse.z - lz, - groesse.z - lz][b]
+                        var q2: float = (x - ax) * (x - ax) + (z - bz) * (z - bz) + h * h
+                        s += je / (q2 * q2) * (w if a > 0 else 1.0) * (w if b > 0 else 1.0)
+    return s
+
 func _lampen_ppfd(x: float, z: float) -> float:
+    if lampe.masse != Vector2.ZERO: return _flaechen_ppfd(x, z)
     var h:= lampen_abstand / 100.0
     var m:= 1.2 if lampe.breite == 0.0 else 0.8
     var ppf:= lampe.ppf * dimm()

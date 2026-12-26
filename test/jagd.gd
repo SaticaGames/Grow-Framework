@@ -40,7 +40,7 @@ func _ready() -> void:
 	GrowPflanze.zeitmassstab = 7.0
 	GrowPflanze.bonus = {"schimmel": 0.0, "plage": 0.0}
 	seed(5)
-	eichung(); duenger(); naehr(); hydro(); schnitt(); maenner(); trocknen(); wetter(); speichern(); alte_griffe(); tempo_(); reife()
+	flaechenlicht(); eichung(); duenger(); naehr(); hydro(); schnitt(); maenner(); trocknen(); wetter(); speichern(); alte_griffe(); tempo_(); reife()
 	print("==== %d Fehler" % schlecht)
 	get_tree().quit()
 # Hershkowitz, Westmoreland, Bugbee 2025: EC 2 gegen 4 kein Unterschied, keine Schäden.
@@ -241,6 +241,23 @@ func reife() -> void:
 # Nachbau des Versuchs von Rodriguez-Morrison u.a. 2021: Stecklinge, 0,09 m² je Pflanze,
 # 14 Tage bei 425 µmol, dann 81 Tage bei 12 Stunden. Gemessen: 116 g/m² bei 120 µmol,
 # 519 g/m² bei 1800, dazwischen eine Gerade. Ernteanteil 0,56 bis 0,73.
+# Kein Licht darf aus dem Nichts kommen: Was auf dem Boden ankommt, ist höchstens das, was
+# die Lampe abgibt.
+func flaechenlicht() -> void:
+	print("-- Flächenlicht")
+	var r := kammer()
+	r.groesse = Vector3(1.2, 2.0, 1.2)
+	r.lampen_zahl = 1
+	var gleich := {}
+	for f in [["Panel 30", Vector2(0.24, 0.24), 30.0], ["Panel 60", Vector2(0.24, 0.24), 60.0], ["Leisten 30", Vector2(1.0, 1.0), 30.0]]:
+		var l := GrowLampe.new(); l.ppf = 1000.0; l.masse = f[1]
+		r.lampe = l; r.lampen_abstand = f[2]
+		var s := 0.0
+		for i in 24: for j in 24: s += r._flaechen_ppfd(((i + 0.5) / 24.0 - 0.5) * 1.2, ((j + 0.5) / 24.0 - 0.5) * 1.2) * 0.05 * 0.05
+		gleich[f[0]] = r.ppfd(0.52, 0.52) / r.ppfd(0, 0)
+		pr("Lichtmenge stimmt, " + f[0], s < 1000.0 and s > 600.0, "%.0f von 1000 µmol/s, Ecke %.0f %% der Mitte" % [s, gleich[f[0]] * 100.0])
+	pr("Leisten leuchten gleichmäßiger als ein Panel", gleich["Leisten 30"] > gleich["Panel 60"] and gleich["Panel 60"] > gleich["Panel 30"])
+	r.free()
 func eichung() -> void:
 	print("-- Eichung")
 	for ziel: float in [120.0, 300.0, 600.0, 900.0, 1200.0, 1500.0, 1800.0]:

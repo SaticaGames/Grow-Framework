@@ -11,6 +11,8 @@ extends Resource
 ## Licht an der rechten Pflanze
 @export_range(200, 1700, 50) var licht_rechts := 1200.0
 @export var sorte: GrowSorte
+## Statt Erde ein belüfteter Tank, wie in vielen Versuchen
+@export var hydro := false
 @export var topf_liter := 6.0
 ## Tage mit 18 Stunden Licht, bevor auf 12 Stunden umgestellt wird
 @export_range(7, 60) var veg_tage := 14

@@ -35,6 +35,11 @@ func starte(v: FilmVergleich, licht: float) -> void:
 	raum.lampe = l; raum.lampen_zahl = 4; raum.lampen_abstand = 70.0
 	raum.abluft = 3; raum.entfeuchter = 1; raum.lichtstunden = 18.0
 	raum.visible = true
+	if v.hydro:
+		raum.tank = GrowTank.new()
+		raum.tank.zulauf = true
+		raum.tank.kuehlung = true
+		raum.tank.fuelle(40.0, 5.8, 1.9)
 	add_child(raum)
 	_ppf = l.ppf * licht / raum.ppfd(0.0, 0.0)
 	l.ppf = _ppf * veg_licht / licht
@@ -42,6 +47,7 @@ func starte(v: FilmVergleich, licht: float) -> void:
 	pflanze.sorte = v.sorte if v.sorte else load("res://addons/grow_framework/sorten/white_widow.tres")
 	pflanze.realismus = GrowPflanze.Realismus.BOTANISCH
 	pflanze.topf_liter = v.topf_liter
+	if v.hydro: pflanze.substrat = GrowSubstrat.nach("hydro")
 	pflanze.standflaeche = v.flaeche
 	pflanze.feminisiert = true
 	pflanze.steckling = v.steckling
@@ -69,6 +75,12 @@ func _bewurzle(tage: int) -> void:
 	raum.lampe.ppf = _ppf * veg_licht / ppfd
 
 func _giesse(i: int) -> void:
+	if raum.tank:
+		# Alle drei Tage frische Lösung, wie im Versuch: Der Gehalt bleibt gleich.
+		if i % 72 == 0:
+			raum.tank.leere()
+			raum.tank.fuelle(40.0, 5.8, duenger_ec if tag >= ec_ab else 1.9)
+		return
 	if i % 6 == 0 and pflanze.boden.feuchte() < 0.6: pflanze.giesse(125.0 - pflanze.wasser, 6.0, duenger_ec if tag >= ec_ab else 1.9)
 
 # Eine Stunde weiter. Die Uhr stellt der Film, damit beide Seiten dieselbe Zeit haben.
