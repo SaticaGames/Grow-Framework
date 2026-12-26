@@ -1,9 +1,21 @@
 config_version=5
 [application]
-config/name="Grow"
+config/name="Grow Framework"
+run/main_scene="res://filme/licht.tscn"
 config/features=PackedStringArray("4.3")
 [autoload]
 GrowZeit="*res://addons/grow_framework/grow_zeit.gd"
+[display]
+window/size/viewport_width=1080
+window/size/viewport_height=1920
+window/size/window_width_override=405
+window/size/window_height_override=720
+window/stretch/mode="viewport"
+window/stretch/aspect="keep"
+[editor]
+movie_writer/movie_file="res://ausgabe/reel.avi"
+movie_writer/fps=30
+movie_writer/mjpeg_quality=0.95
 [editor_plugins]
 enabled=PackedStringArray("res://addons/grow_framework/plugin.cfg")
 [rendering]

@@ -105,6 +105,8 @@ static var zeitmassstab: = 1.0
 # Pflanzentage je Spieltag.
 static func raffer() -> float: return clampf(7.0 / maxf(zeitmassstab, 0.1), 1.0, 14.0)
 
+# Ab hier hält das Salz im Topf spürbar Wasser fest.
+const LAST_AB:= 4.5
 static var bonus:= {}
 static func b(k: String, sonst:= 1.0) -> float: return float(bonus.get(k, sonst))
 var saat:= 0
@@ -138,6 +140,10 @@ func _init() -> void :
 func liter_wasser() -> float: return maxf(0.3, topf_liter * 0.7)
 
 func ec_wirkt() -> float: return ec + salz
+# Wie sehr das Salz die Wurzel belastet. Reines Ballastsalz (Natrium, Chlorid) ist giftiger
+# als Dünger: In Hydro zeigte Cannabis bei Dünger bis EC 12 keine Schäden, bei Kochsalz ab 9.
+# Ein Spiel, das strenger sein will, setzt GrowPflanze.bonus["salz"] auf 1.5 oder 2.
+func ec_last() -> float: return (ec + salz * 1.33) * b("salz")
 
 # Stunden, bis sie wieder Wasser braucht.
 func durst_in() -> float: return maxf(0.0, (wasser - 25.0) / maxf(0.01, _verbrauch * 60.0)) if _verbrauch > 0.0 else 99.0
@@ -207,7 +213,9 @@ func probleme() -> Array:
         _dazu(l, "pH zu hoch" if ph > substrat.ph_max else ("pH zu niedrig" if ph < substrat.ph_min else "Zu wenig " + GrowBiologie.STOFFE[fehlt()].name), mangel, 0.15, 0.35, 0.6)
         _dazu(l, "Überdüngt" if ec_wirkt() > ec_soll() * 1.5 else "Verbrannte Spitzen", brand, 0.15, 0.35, 0.6)
         _dazu(l, "Lichtstress", lichtstress, 0.05, 0.28, 0.5)
-        _dazu(l, "Salz im Topf: spülen", salz, 0.5, 0.9, 1.4)
+        # Botanisch zählt, ob es der Pflanze schadet. Ein bisschen Salz ist in jedem gedüngten Topf.
+        if botanisch(): _dazu(l, "Salz im Topf: spülen", ec_last(), 4.5, 6.0, 8.5)
+        else: _dazu(l, "Salz im Topf: spülen", salz, 0.5, 0.9, 1.4)
         if substrat.lebt: _dazu(l, "Bodenleben schwach", 0.4 - bodenleben, 0.01, 0.15, 0.28)
         if r and bluete < 1.0 and r.licht_an() and vpd_stress > 0.12:
             var so: = r.vpd_soll()
@@ -978,7 +986,9 @@ func _schritt_botanisch(m: float) -> void :
         if tank.liter <= 0.5: bekommen = 0.0
     else:
         # Viel Salz im Boden hält das Wasser fest, dann verdurstet sie in nasser Erde.
-        var salzbremse:= clampf(1.0 - maxf(0.0, boden.ec() - 2.8) * 0.14, 0.2, 1.0)
+        # Bis EC 4 bringt mehr Dünger nichts und schadet nichts (Hershkowitz, Bugbee 2025),
+        # bei EC 12 blieb nur etwa ein Drittel des Ertrags (Baas & Wijnen 2023).
+        var salzbremse:= clampf(1.0 - maxf(0.0, ec_last() - LAST_AB) * 0.095, 0.15, 1.0)
         bekommen = boden.nimm_wasser(minf(durst, schafft) * boden.zugkraft() * salzbremse * clampf(boden.luft() * 1.4, 0.1, 1.0))
     _verbrauch = durst / maxf(boden.nutzbar(), 0.05) * 100.0 / mm
     var wassernot: float = clampf(bekommen / durst, 0.0, 1.0) if durst > 0.000001 else 1.0
@@ -1060,7 +1070,7 @@ func _schritt_botanisch(m: float) -> void :
     if bluete > 0.62 and bluete < 1.0 and wasser < 26.0 and wasser > 5.0: trockenreiz = minf(1.0, trockenreiz + dp * 0.15)
 
     # 7. Verbrennung: durch Salz an den Spitzen, durch Licht oben.
-    var zuviel: float = clampf((ec_wirkt() - (maxf(ec_soll(), 1.7) if bau.masse() > 5.0 else maxf(ec_soll(), 1.0)) * 1.9) / 1.6, 0.0, 1.0)
+    var zuviel: float = clampf((ec_last() - (6.5 if bau.masse() > 5.0 else 3.0)) / (6.0 if bau.masse() > 5.0 else 2.5), 0.0, 1.0)
     brand = move_toward(brand, maxf(zuviel, float(u.brennt)), d * 0.4)
     if float(u.brennt) > 0.05: bau.schaden("licht", float(u.brennt) * d * 1.6, true)
     if temp > 33.0 and hell: bau.schaden("hitze", (temp - 33.0) * d * 0.12, true)

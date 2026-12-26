@@ -17,6 +17,7 @@ static func _m(tex: String, f:= Color.WHITE) -> Material:
         var m:= StandardMaterial3D.new()
         m.albedo_color = f
         m.vertex_color_use_as_albedo = true
+        if fein and tex in ["", "narbe"] and f == Color.WHITE: m.vertex_color_is_srgb = true
         m.roughness = 1.0
         m.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
         if tex == "narbe": m.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -222,6 +223,12 @@ static func _fertig(ziel: Node3D) -> Node3D:
 
 # Weniger Dreiecke, wenn viele Pflanzen im Bild sind.
 static var sparsam:= false
+# Für Filme und Nahaufnahmen: Kelche mit runder Form, nach außen geneigt, mit Harz darauf.
+# Kostet etwa das Dreifache an Dreiecken je Blüte, darum im Spiel aus.
+static var fein:= false
+# Für Filme: Jedes Organ würfelt mit eigener Saat. Sonst springen beim Wachsen alle Blätter,
+# sobald irgendwo eines dazukommt.
+static var ruhig:= false
 
 # Zeichen am Blatt -> eigene Textur. Über die Farbe allein ginge es nicht: Vertexfarben
 # werden bei 1,0 abgeschnitten, ein grünes Blatt wird so nie gelb.
@@ -271,6 +278,7 @@ static func botanisch(p: GrowPflanze) -> Node3D:
     # Blätter: jedes an seinem Knoten, mit seiner Fingerzahl, Größe und seinem Mangelbild.
     for i in n:
         if a.k_leben[i] == 0 or a.k_blatt[i] < 0.0003: continue
+        if ruhig: r.seed = p.saat * 4099 + i
         var t: int = a.k_trieb[i]
         if a.t_leben[t] == 0: continue
         var nr: int = a.k_nr[i]
@@ -309,6 +317,7 @@ static func botanisch(p: GrowPflanze) -> Node3D:
             _pollen(o + a._orte[i], a.k_reife[i], r)
             continue
         if a.k_knospe[i] < 0.01: continue
+        if ruhig: r.seed = p.saat * 8209 + i
         # Die oberste Knospe eines Triebes sitzt auf der Spitze, die anderen in der Achsel.
         var az2: float = a.t_azimut[a.k_trieb[i]] + float(a.k_nr[i]) * (PI * 0.5 if GrowAufbau.paarweise(a.k_nr[i]) else 2.399)
         var spitze: bool = a.k_nr[i] >= a.t_nr[a.k_trieb[i]]
@@ -368,6 +377,9 @@ static func _blatt(m: Material, p: Vector3, ri: Vector3, lang: float, breit: flo
 static func _bluete(kn: Material, blatt: Material, narbe: Color, p: Vector3, rad: float, h: float, reif: float, r: RandomNumberGenerator) -> void :
     var kelch: float = clampf(rad * 0.5, 0.0028, 0.0085)
     var zahl:= clampi(int(h * rad / (kelch * kelch) * 0.85), 2, 8 if sparsam else 30)
+    if fein:
+        _bluete_fein(kn, blatt, narbe, p, rad, h, reif, r)
+        return
     var nm:= _m("narbe", narbe)
     for i in zahl:
         var t: float = (float(i) + 0.5) / zahl
@@ -389,6 +401,67 @@ static func _bluete(kn: Material, blatt: Material, narbe: Color, p: Vector3, rad
     for i in clampi(int(h / 0.016), 1, 5):
         var w2: float = i * 2.4 + 0.5
         _hand(blatt, p + Vector3(0, h * (0.1 + 0.16 * i), 0), Vector3(sin(w2), 0, cos(w2)), 0.35, clampf(rad * 2.3, 0.012, 0.05), 3, Color(0.95, 0.95, 0.95))
+
+# Dieselbe Blüte für die Nahaufnahme. Die Zahl der Kelche wächst stetig mit, und jeder Kelch
+# behält seinen Platz in der Spirale: So quillt sie auf, statt zu flackern.
+static func _bluete_fein(_kn: Material, blatt: Material, narbe: Color, p: Vector3, rad: float, h: float, reif: float, r: RandomNumberGenerator) -> void :
+    var grund: int = r.randi()
+    var haut:= _m("", Color.WHITE)
+    var nm:= _m("narbe", Color.WHITE)
+    var kelch: float = clampf(rad * 0.42, 0.0026, 0.0068)
+    var voll: float = clampf(h * rad / (kelch * kelch) * 1.25, 3.0, 64.0)
+    var zahl: int = ceili(voll)
+    for i in zahl:
+        r.seed = grund + i * 131
+        var da: float = clampf(voll - i, 0.0, 1.0)   # der jüngste Kelch wächst gerade erst
+        var t: float = (float(i) + 0.5) / voll
+        if t > 1.0: t = 1.0
+        var w: float = i * 2.399 + r.randf() * 0.5
+        var rr: float = rad * 0.72 * sqrt(maxf(sin(pow(t, 0.72) * PI * 0.96 + 0.06), 0.0))
+        var aus:= Vector3(sin(w), 0, cos(w))
+        var g: float = kelch * r.randf_range(0.9, 1.25) * (0.35 + 0.65 * da)
+        var achse: Vector3 = (aus * lerpf(0.95, 0.15, t) + Vector3.UP).normalized()
+        var q: Vector3 = p + aus * rr + Vector3(0, t * h * 0.94, 0)
+        var ton: float = r.randf()
+        var f: Color = Color(0.25, 0.40, 0.17).lerp(Color(0.46, 0.58, 0.30), ton).lerp(Color(0.52, 0.52, 0.28), clampf((reif - 0.8) * 0.8, 0.0, 0.5))
+        _tropfen(haut, q, achse, g, g * 2.5, f)
+        if i % 2 == 0:
+            for s in 2:
+                var ri: Vector3 = (achse * 0.8 + aus.rotated(Vector3.UP, 0.8 * (s * 2 - 1)) * r.randf_range(0.4, 0.9) + Vector3(0, r.randf_range(-0.1, 0.4), 0)).normalized()
+                var l: float = g * lerpf(2.8, 1.5, clampf(reif, 0.0, 1.0))
+                var c: Vector3 = q + achse * g * 1.8
+                var d: Vector3 = ri.cross(Vector3.UP).normalized() * 0.00055
+                _quad(nm, c - d, c + d, c + ri * l + d, c + ri * l - d, Vector2.ZERO, Vector2.ONE, narbe)
+        # Harz: helle Punkte auf der Haut. Milchig, mit der Reife mehr Bernstein.
+        for k in int(lerpf(1.0, 7.0, clampf(reif * 1.3, 0.0, 1.0))):
+            var e:= Vector3(r.randf_range(-1, 1), r.randf_range(-0.6, 1), r.randf_range(-1, 1)).normalized()
+            var o: Vector3 = q + achse * g * 1.05 + e * Vector3(1.0, 1.35, 1.0) * g * 1.02
+            var hc:= Color(0.93, 0.92, 0.82) if r.randf() > clampf((reif - 0.7) * 0.7, 0.0, 0.6) else Color(0.86, 0.60, 0.24)
+            var x: Vector3 = e.cross(Vector3.UP if absf(e.y) < 0.9 else Vector3.RIGHT).normalized() * 0.00042
+            var y: Vector3 = e.cross(x).normalized() * 0.00042
+            _quad(nm, o - x - y, o + x - y, o + x + y, o - x + y, Vector2.ZERO, Vector2.ONE, hc)
+    for i in clampi(int(h / 0.014), 1, 6):
+        r.seed = grund - 17 * (i + 1)
+        var w2: float = i * 2.4 + 0.5
+        var aus2:= Vector3(sin(w2), 0, cos(w2))
+        _hand(blatt, p + aus2 * rad * 0.5 + Vector3(0, h * (0.08 + 0.15 * i), 0), aus2, 0.45, clampf(rad * 2.4, 0.012, 0.05), 3, Color(0.95, 0.95, 0.95))
+
+# Ein Kelch: unten rund, oben spitz, entlang einer Achse.
+static func _tropfen(m: Material, p: Vector3, achse: Vector3, rad: float, lang: float, f: Color) -> void :
+    var x:= achse.cross(Vector3.FORWARD if absf(achse.z) < 0.9 else Vector3.RIGHT).normalized()
+    var z:= x.cross(achse)
+    const FORM:= [[0.0, 0.35], [0.28, 0.98], [0.6, 0.78], [1.0, 0.05]]
+    for i in 3:
+        var a: float = FORM[i][0] * lang
+        var b: float = FORM[i + 1][0] * lang
+        for s in 6:
+            var w0:= TAU * s / 6
+            var w1:= TAU * (s + 1) / 6
+            var d0:= x * sin(w0) + z * cos(w0)
+            var d1:= x * sin(w1) + z * cos(w1)
+            var ra: float = FORM[i][1] * rad
+            var rb: float = FORM[i + 1][1] * rad
+            _quad(m, p + achse * a + d0 * ra, p + achse * a + d1 * ra, p + achse * b + d1 * rb, p + achse * b + d0 * rb, Vector2.ZERO, Vector2.ONE, f * (0.86 + 0.1 * i))
 
 # Männliche Blüten: kleine hängende Säckchen in Trauben.
 static func _pollen(p: Vector3, reif: float, r: RandomNumberGenerator) -> void :

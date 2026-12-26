@@ -40,9 +40,32 @@ func _ready() -> void:
 	GrowPflanze.zeitmassstab = 7.0
 	GrowPflanze.bonus = {"schimmel": 0.0, "plage": 0.0}
 	seed(5)
-	eichung(); naehr(); hydro(); schnitt(); maenner(); trocknen(); wetter(); speichern(); alte_griffe(); tempo_(); reife()
+	eichung(); duenger(); naehr(); hydro(); schnitt(); maenner(); trocknen(); wetter(); speichern(); alte_griffe(); tempo_(); reife()
 	print("==== %d Fehler" % schlecht)
 	get_tree().quit()
+# Hershkowitz, Westmoreland, Bugbee 2025: EC 2 gegen 4 kein Unterschied, keine Schäden.
+# Baas & Wijnen 2023 (dort zitiert): EC 1,8 gegen 3 gleich, EC 12 etwa ein Drittel.
+func duenger() -> void:
+	print("-- Dünger")
+	var g := {}
+	for e: float in [2.0, 4.0, 12.0]:
+		seed(9)
+		var r := kammer(900.0); r.tank = GrowTank.new(); r.tank.zulauf = true; r.tank.kuehlung = true
+		var p := neu(r, "hydro")
+		for tag in 80:
+			if tag % 3 == 0: r.tank.leere(); r.tank.fuelle(40.0, 5.8, e if tag >= 22 else 1.8)
+			if tag == 20: r.lichtstunden = 12.0
+			lauf(p, 1.0, func(_q): pass)
+		g[e] = p.ertrag()
+		print("   Hydro EC %.0f: %.1f g, Brand %.2f, Saft %.2f, %s" % [e, g[e], p.brand, p.saft, p.probleme()])
+		r.free()
+	pr("Doppelter Dünger bringt nichts", absf(g[4.0] / g[2.0] - 1.0) < 0.06, "%.1f gegen %.1f g" % [g[2.0], g[4.0]])
+	pr("EC 12 kostet etwa zwei Drittel", g[12.0] / g[2.0] > 0.2 and g[12.0] / g[2.0] < 0.5, "%.0f %%" % (g[12.0] / g[2.0] * 100.0))
+	# Normal gedüngt in Erde darf kein Alarm kommen.
+	seed(9)
+	var r2 := kammer(); var p2 := neu(r2); lauf(p2, 24.0); r2.lichtstunden = 12.0; lauf(p2, 45.0)
+	pr("Normal gedüngt: kein falscher Salzalarm", p2.probleme().filter(func(x): return x[0].begins_with("Salz")).is_empty(), str(p2.probleme()))
+	r2.free()
 func naehr() -> void:
 	var laub := {}
 	var hoch := 0.0
