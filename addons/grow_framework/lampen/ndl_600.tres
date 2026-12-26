@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="GrowLampe" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://addons/grow_framework/grow_lampe.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+name = "Natriumdampf 600 W"
+ppf = 926.0
+watt = 600
+waerme = 10.0
+guete = 1.0
+breite = 0.0
+dimmbar = false
+farbe = Color(1, 0.8, 0.5, 1)

@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="GrowLampe" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://addons/grow_framework/grow_lampe.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+name = "Leuchtstoffröhren"
+ppf = 192.0
+watt = 230
+waerme = 5.0
+guete = 0.8
+breite = 0.13
+dimmbar = false
+farbe = Color(0.9, 0.95, 1, 1)

@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="GrowSorte" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://addons/grow_framework/grow_sorte.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+name = "Super Bud"
+info = "Schnell und dick, dafür nicht die stärkste."
+zuechter = ""
+bluete_tage = 7.5
+wuchs = 1.0
+ertrag = 84.0
+hoehe = 0.7
+geruch = 0.95
+preis = 8.0
+thc = 15.0
+harz = 0.85
+schimmelfest = 0.5
+auto_bluete = false
+blatt = 0
+knospe = 0
+streuung = 0.06
+generation = 0
+eltern = null

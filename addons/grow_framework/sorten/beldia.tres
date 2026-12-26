@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="GrowSorte" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://addons/grow_framework/grow_sorte.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+name = "Beldia"
+info = "Alte Landrasse aus dem Rif. Klein, zäh, blüht nach Alter. Gut für Hasch."
+zuechter = ""
+bluete_tage = 8.0
+wuchs = 1.0
+ertrag = 38.0
+hoehe = 0.7
+geruch = 0.8
+preis = 6.0
+thc = 9.0
+harz = 1.5
+schimmelfest = 0.7
+tag_max = 14.5
+auto_bluete = true
+blatt = 0
+knospe = 1
+streuung = 0.12
+generation = 0
+eltern = null

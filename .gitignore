@@ -1,0 +1,5 @@
+.godot/
+*.import
+*.avi
+/ausgabe/*
+!/ausgabe/.gdignore

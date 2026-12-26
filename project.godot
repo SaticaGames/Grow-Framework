@@ -1,0 +1,10 @@
+config_version=5
+[application]
+config/name="Grow"
+config/features=PackedStringArray("4.3")
+[autoload]
+GrowZeit="*res://addons/grow_framework/grow_zeit.gd"
+[editor_plugins]
+enabled=PackedStringArray("res://addons/grow_framework/plugin.cfg")
+[rendering]
+renderer/rendering_method="gl_compatibility"

@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="GrowSorte" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://addons/grow_framework/grow_sorte.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+name = "The Church"
+info = "Schweizer Sativa x Super Skunk x Northern Lights. Buschig und sehr schimmelfest. Gut für den Anfang."
+zuechter = ""
+bluete_tage = 9.0
+wuchs = 1.0
+ertrag = 88.0
+hoehe = 0.78
+geruch = 0.8
+preis = 9.0
+thc = 20.3
+harz = 1.0
+schimmelfest = 0.92
+auto_bluete = false
+blatt = 0
+knospe = 0
+streuung = 0.05
+generation = 0
+eltern = null

@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="GrowSorte" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://addons/grow_framework/grow_sorte.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+name = "Great White Shark"
+info = "White Widow x Super Skunk. Klein, breit, stinkt durch zwei Etagen."
+zuechter = ""
+bluete_tage = 10.0
+wuchs = 0.95
+ertrag = 88.0
+hoehe = 0.62
+geruch = 1.35
+preis = 10.5
+thc = 20.0
+harz = 1.3
+schimmelfest = 0.45
+auto_bluete = false
+blatt = 1
+knospe = 1
+streuung = 0.05
+generation = 0
+eltern = null
