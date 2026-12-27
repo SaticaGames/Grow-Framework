@@ -134,6 +134,15 @@ var _alt:= true
 var _lebend:= 1
 var _sink:= PackedFloat32Array()
 var _sink_summe:= 0.0
+# Für die Chemie mitgeschrieben, in g Trockenmasse je Tag: Licht, Nacht, Erhalt, was RuBisCO
+# verschwendet, Laub, das fällt, und was abgeschnitten wird. chem_wasser in Litern.
+var chem_netto:= 0.0
+var chem_nacht:= 0.0
+var chem_erhalt:= 0.0
+var chem_daneben:= 0.0
+var chem_wasser:= 0.0
+var chem_fall:= 0.0
+var chem_schnitt:= {"blatt": 0.0, "stamm": 0.0, "bluete": 0.0}
 var _unruhe:= false
 var _haltung_uhr:= 0.0
 var _gedreht:= 0.0
@@ -336,6 +345,14 @@ func rechne(tage: float, u: Dictionary) -> void:
 	# 2. Atmung, Tag und Nacht.
 	var kosten:= tage * pow(2.0, (temp - 25.0) / 10.0) * (m_blatt * ERHALT_BLATT + _lebendig(m_stamm) * ERHALT_STAMM + _lebendig(m_wurzel) * ERHALT_WURZEL + kn * ERHALT_KNOSPE)
 	schritt_bilanz = zucker - kosten
+	if zucker > 0.0:
+		chem_netto += zucker
+		# Farquhar-Modell: Beim Punkt Gamma* gibt RuBisCO so viel CO2 ab, wie es bindet. Im Blatt
+		# sind etwa 70 % vom CO2 der Luft (Bernacchi u.a. 2001).
+		var x:= 42.75 * exp(37830.0 * (temp - 25.0) / (298.15 * 8.314 * (temp + 273.15))) / (0.7 * maxf(float(u.get("co2", 420.0)), 150.0))
+		chem_daneben += zucker * x / maxf(1.0 - x, 0.2)
+	else: chem_nacht -= zucker
+	chem_erhalt += kosten
 	reserve += schritt_bilanz
 	tag_bilanz += schritt_bilanz
 	if saat_vorrat > 0.0:
@@ -436,6 +453,7 @@ func _laub_abbauen(tage: float, hell: float) -> void:
 	m_blatt = maxf(0.0, m_blatt - g)
 	reserve += g * RUECK
 	laub_abgefallen += g * (1.0 - RUECK)
+	chem_fall += g * (1.0 - RUECK)
 
 # Reicht der Zucker nicht, fallen die dunkelsten Blätter. Nie das ganze Laub.
 func _hunger() -> void:
@@ -461,7 +479,9 @@ func _hunger() -> void:
 		reserve = 0.0
 
 func _blatt_weg(i: int) -> void:
-	if k_blatt[i] > 0.0: m_blatt = maxf(0.0, m_blatt - k_blatt[i] / sla_ist())
+	if k_blatt[i] > 0.0:
+		chem_fall += minf(m_blatt, k_blatt[i] / sla_ist())
+		m_blatt = maxf(0.0, m_blatt - k_blatt[i] / sla_ist())
 	k_blatt[i] = 0.0
 	k_leben[i] = 0
 	k_zeichen[i] = 0
@@ -662,6 +682,7 @@ func _zeichen_setzen(tage: float) -> void:
 		# Was leer oder dauernd dunkel ist, fällt.
 		if (id == 1 and k_mangel[i] > 0.8) or (k_alter[i] > 24.0 and k_lichtm[i] < 14.0) or (k_alter[i] > 80.0 and not bluete_an):
 			var weg: float = k_blatt[i] * minf(1.0, tage * 0.2)
+			chem_fall += minf(m_blatt, weg / sla_ist())
 			m_blatt = maxf(0.0, m_blatt - weg / sla_ist())
 			k_blatt[i] -= weg
 			if k_blatt[i] < 0.0004: _blatt_weg(i)
@@ -698,6 +719,7 @@ func toppe(trieb:= 0) -> bool:
 func schneide_trieb(trieb: int) -> float:
 	if trieb <= 0 or trieb >= t_leben.size() or t_leben[trieb] == 0: return 0.0
 	var vorher:= m_blatt + knospen_masse()
+	var lose:= [chem_fall, m_blatt, knospen_masse()]
 	var ab:= {trieb: true}
 	for t in range(trieb + 1, t_leben.size()): if ab.has(k_trieb[t_knoten[t]]): ab[t] = true
 	var holz:= 0
@@ -713,6 +735,10 @@ func schneide_trieb(trieb: int) -> float:
 	for x in _sink: _sink_summe += x
 	var sw:= m_stamm * 0.6 * holz / maxf(k_leben.size(), 1)
 	m_stamm -= sw
+	chem_fall = lose[0]
+	chem_schnitt.blatt += lose[1] - m_blatt
+	chem_schnitt.bluete += lose[2] - knospen_masse()
+	chem_schnitt.stamm += sw
 	_alt = true
 	_nimm_vorrat(vorher + sw - m_blatt - knospen_masse())
 	return vorher + sw - m_blatt - knospen_masse()
@@ -725,7 +751,10 @@ func _nimm_vorrat(g: float) -> void:
 func entlaube_knoten(i: int) -> bool:
 	if i < 0 or i >= k_leben.size() or k_leben[i] == 0 or k_blatt[i] <= 0.0: return false
 	var g: float = k_blatt[i] / sla_ist()
+	var fall:= chem_fall
 	_blatt_weg(i)
+	chem_fall = fall
+	chem_schnitt.blatt += g
 	_nimm_vorrat(g)
 	return true
 

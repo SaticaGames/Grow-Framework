@@ -180,6 +180,39 @@ func _ready() -> void:
 	pr("Knopf Reel machen", art.size() == 1 and art[0].plan.fehler[0].id == "hitze" and art[0].name == "SATICA")
 	pr("Und lässt sich retten", zt.p().lebt() and zt.sim.spur != be._spur and zt.sim.spur.tage() >= int(mitte) + 10, "%s" % zt.sim.spur.name)
 	var zahl_laeufe := aw.liste.size()
+	# Formen: Knöpfe für LST und Netz
+	zt._form = "frei"
+	g.zeige("pflanze")
+	zt.neue_pflanze("white_widow", {}, 4711); zt.laufe(0)
+	for i in 24 * 22: zt.sim.stunde()
+	zt.zeige("steuern")
+	await _warte(4)
+	var klick := func(t: String):
+		for b3 in zt.find_children("*", "Button", true, false): if b3.text == t and b3.is_visible_in_tree(): b3.pressed.emit(); return true
+		return false
+	var vor: float = zt.p().bau.hoehe
+	pr("Knopf Scrog-Netz spannt", klick.call("Scrog-Netz") and zt.p().form() == "netz")
+	await _warte(4)
+	for i in 24 * 6: zt.sim.stunde()
+	pr("und die Pflanze wird flach", zt.p().bau.hoehe < vor + 0.05 and zt.p().bau.gebogen, "%.2f -> %.2f m, Netz %.2f" % [vor, zt.p().bau.hoehe, zt.p().netz_voll()])
+	pr("Nur die Triebe zeigen", klick.call("Nur die Triebe") and zt._nur_holz)
+	klick.call("Ganze Pflanze")
+	pr("Knopf Frei nimmt das Netz ab", klick.call("Frei") and zt.p().form() == "frei" and zt.p().bau.netz_h < 0.0)
+	# Chemie: Seite steht, und nach dem Zurückspulen stimmt das Buch auch
+	g.zeige("chemie")
+	await _warte(4)
+	var fo: Array = g.seiten.chemie.find_children("*", "ProgFormel", true, false)
+	for gr in ProgChemie.GRUPPEN:
+		for st in ProgChemie.MITGLIED[gr[0]]: g.seiten.chemie._gruppe = gr[0]; g.seiten.chemie._stoff = st; g.seiten.chemie._zeige(); await _warte(1)
+	for el in GrowChemie.ELEMENTE: g.seiten.chemie._element = el; g.seiten.chemie._zeige()
+	pr("Chemie zeigt alle Moleküle und Elemente", fo.size() > 8 and zt.sim.chemie.stimmt(), "%d Gleichungen" % fo.size())
+	var stand: String = GrowChemie.text(zt.sim.chemie.zaehle("C", "blatt"))
+	var ende2: float = zt.sim.tag
+	zt.sim.gehe_zu(12.0)
+	var frueh: String = GrowChemie.text(zt.sim.chemie.zaehle("C", "blatt"))
+	zt.sim.gehe_zu(ende2)
+	pr("Chemie macht beim Spulen mit", frueh != stand and GrowChemie.text(zt.sim.chemie.zaehle("C", "blatt")) == stand and zt.sim.chemie.stimmt(), "%s Atome C im Blatt" % stand)
+	zahl_laeufe = aw.liste.size()
 	# Aussehen wechseln: gleiche Daten, gleiche Pflanze, alle Seiten noch da
 	var z: ProgPflanze = g.seiten.pflanze
 	for i in 24 * 20: z.sim.stunde()
@@ -190,7 +223,7 @@ func _ready() -> void:
 		tb.stil_gewaehlt.emit(id)
 		await _warte(8)
 		z = g.seiten.pflanze
-		pr("Aussehen " + id, ProgAussehen.jetzt == id and g.seiten.size() == 12 and g._pflanzen.get_child_count() == 2 and ProgBlick.GRUND == Color(ProgAussehen.STILE[id].GRUND))
+		pr("Aussehen " + id, ProgAussehen.jetzt == id and g.seiten.size() == 13 and g._pflanzen.get_child_count() == 2 and ProgBlick.GRUND == Color(ProgAussehen.STILE[id].GRUND))
 		pr("Pflanze im Zelt bleibt", z.sim.pflanze.get_instance_id() == alt[0] and z.sim.tag >= alt[1] and z.sim.is_inside_tree(), "Tag %.1f" % z.sim.tag)
 		for x in g.seiten: g.zeige(x); await _warte(2)
 		for i in 24: z.sim.stunde()

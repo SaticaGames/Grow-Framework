@@ -158,17 +158,65 @@ halten.
 
     p.toppe(trieb)                  # Spitze ab, zwei neue Leittriebe
     p.entlaube(0.35)                # nimmt das Laub im Schatten, nicht irgendeins
-    p.binde_runter(trieb, 0.8)      # einzelnen Trieb biegen
-    p.binde_runter(-1, 0.85)        # alle flach: Netz
+    p.binde_runter(trieb, 0.8)      # einzelnen Trieb biegen und anbinden
+    p.binde_runter()                # einmal rundum herunterbinden (LST), bis alle gleich hoch enden
+    p.lst()                         # und ab jetzt alle drei Tage nachbinden
+    p.spanne_netz(0.25, 0.08)       # Scrog: Netz 25 cm über der Erde, 8 cm Maschen, flicht jeden Tag
+    p.netz_voll()                   # 0 bis 1, ab etwa 0,7 stellt man auf Blüte um
+    p.lass_frei()                   # Schnüre und Netz ab, Verholztes bleibt krumm
     p.putze_unten()                 # Lollipopping, untere Triebe raus
     p.bau.schneide_trieb(i)         # einen bestimmten Trieb wegnehmen
     p.bau.entlaube_knoten(i)        # ein einzelnes Blatt
     p.blatt_bericht()               # jedes Blatt mit Höhe, Licht, Alter, Zeichen
 
     p.knicke(trieb)                 # Supercropping
-    p.netz_gut = 1.0                # ScrOG, 0 schief bis 1 perfekt geflochten
+    p.netz_gut = 1.0                # spannt auch ein Netz, 0 schlampig bis 1 sorgfältig geflochten
     p.schwazze()                    # fast alles Laub weg
     p.mulche(); p.komposttee(); p.topfe_um(25.0)
+
+## Biegen und Netz (seit 4.6)
+
+`GrowHaltung` gibt jedem Stück Trieb eine eigene Richtung. Wer gebogen wird, verhält sich so:
+
+- Junge Stücke richten sich auf, nach dem Modell von Bastien u. a. 2013: Sie spüren, wie schräg sie stehen,
+  und wie krumm sie sind. Die Spitze steht nach ein bis zwei Tagen wieder.
+- Nach gut zwei Wochen ist ein Stück verholzt. Es behält die Form und lässt sich kaum noch biegen.
+- Eine Spitze hält die anderen nur klein, solange sie über ihnen steht. Liegt sie, treiben auf dem liegenden
+  Stück die Knospen aus.
+- Triebe neigen sich weg von ihren Nachbarn.
+
+Wer nie Hand anlegt, bekommt auf die letzte Stelle dieselbe Pflanze wie in 4.5 (`test/form.gd`, `test/lst.gd`).
+Tempo, Steifheit und wie stark die Triebe ausweichen sind geschätzt.
+
+Im Modell bringt beides kaum mehr Ertrag, gleiche Tage und gleiches Licht vorausgesetzt (`test/form_ertrag.gd`,
+je 3 Pflanzen, 40 Tage Wachstum):
+
+| Platz | frei | getoppt | LST, alle 3 Tage | Scrog |
+|---|---|---|---|---|
+| 0,25 m² | 54 g, 139 cm | 55 g, 90 cm | 55 g, 76 cm | 54 g, 36 cm |
+| 0,6 m² | 136 g, 154 cm | 140 g, 103 cm | 138 g, 75 cm | 139 g, 47 cm |
+| 1,0 m² | 243 g, 160 cm | 240 g, 106 cm | 248 g, 73 cm | 245 g, 53 cm |
+
+Sicher ist also nur, dass sie niedrig bleibt. Einen sauberen Versuch dazu haben wir nicht gefunden. Getoppte
+Pflanzen brachten in einem Versuch 13 % mehr Blüte (Crispim Massuela u. a. 2022), das zeigt das Modell nicht.
+
+Zeichnet dein Spiel sein eigenes Netz: `GrowBild.netz_malen = false`.
+
+## Chemie (seit 4.6)
+
+`GrowChemie` verbucht, was das Wachstumsmodell rechnet, als Reaktionen mit Summenformeln. Gezählt wird in
+ganzen Molekülen (bis 33 Stellen), darum fehlt am Ende kein Atom:
+
+    var c := GrowChemie.new()
+    c.beginne(p)                    # am ersten Tag
+    c.rechne_tag(p)                 # einmal je Pflanzentag
+    c.stimmt()                      # true, solange jedes Element und die Ladung aufgehen
+    c.zaehle("C", "bluete")         # Kohlenstoffatome in den Blüten
+    c.liste()                       # die Reaktionen des Tages, die größte zuerst
+    GrowChemie.gleichung(GrowChemie.reaktion("cbga"))   # 14 C6H12O6 -> 3 C22H32O4 + 18 CO2 + 36 H2O
+
+Es ändert nichts am Wachstum. Das Buch wiegt an jedem Tag auf 0,1 % so viel wie das Modell, und der Zucker
+reicht immer für alles, was gebaut wird (`test/chemie.gd`). Kostet rund 2,5 ms je Pflanzentag.
 
 ## Trocknen, Trimmen, Aushärten
 

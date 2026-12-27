@@ -279,6 +279,8 @@ static var fein:= false
 static var ruhig:= false
 # Nur Stamm, Triebe, Schnüre und Netz: So sieht man, wie sie gebaut ist.
 static var nur_holz:= false
+# Zeichnet ein Spiel sein eigenes Netz, hier ausschalten.
+static var netz_malen:= true
 
 # Zeichen am Blatt -> eigene Textur. Über die Farbe allein ginge es nicht: Vertexfarben
 # werden bei 1,0 abgeschnitten, ein grünes Blatt wird so nie gelb.
@@ -450,7 +452,7 @@ static func _schnuere(a: GrowAufbau, o: Vector3, topf_oben: float) -> void :
                 var fest:= weg.normalized() * rand + Vector3(0, topf_oben + 0.012, 0) if topf_oben > 0.0 else weg.normalized() * maxf(weg.length(), 0.1)
                 _rohr(schnur, p + Vector3(0, 0.004, 0), fest, 0.0009, 3)
                 _rohr(schnur, p - a.k_ri[i] * 0.003, p + a.k_ri[i] * 0.003, 0.0045, 5)
-    if a.netz_h > 0.0:
+    if a.netz_h > 0.0 and netz_malen:
         var netz:= _m("", Color(0.88, 0.88, 0.84))
         var halb: float = a.netz_kante * 0.5
         var seite:= maxi(1, int(round(a.netz_kante / a.netz_masche)))

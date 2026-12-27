@@ -190,6 +190,31 @@ Versuche zeigen, die in echt unbezahlbar wären, etwa 200 gleiche Pflanzen unter
 zwölf Generationen Zucht oder zwanzig Jahre Reifung, und dabei ehrlich mit Streuung, Vertrauens-
 bereich und p-Wert rechnen. Es ist eine Denkmaschine, kein Messgerät.
 
+## 11 Biegen, Schwerkraft, Netz
+
+- Ein Trieb richtet sich nicht nur nach der Schwerkraft. Er spürt auch seine eigene Krümmung und streckt sich
+  wieder gerade. Das Modell mit beidem beschrieb 11 Pflanzenarten gut (gemessen, Cannabis war nicht dabei) [36].
+- Ein Trieb hält die unteren nur klein, solange er senkrecht oben steht. Legt man ihn flach, übernimmt ein anderer
+  die Führung (gemessen an Obstbäumen) [37]. Biegt man die Prunkwinde herunter, treibt die Knospe am höchsten Punkt
+  des Bogens aus, und zwar nur, wenn die Pflanze die Schwerkraft spürt [38].
+- Toppen brachte in einem Versuch mit einer CBD-Sorte 18,5 statt 16,3 g Blüte je Pflanze. Beim CBD insgesamt war der
+  Unterschied nicht sicher [39].
+- Zu LST und Scrog haben wir keinen Versuch mit unbehandelten Pflanzen zum Vergleich gefunden. In Neuseeland zog
+  man 18 Pflanzen im Scrog-Netz, im Schnitt 687 g je Pflanze [40]. Wie viel Platz jede hatte, steht nicht im Abstract.
+- Geschätzt: wie schnell ein Cannabistrieb aufsteht, wie steif er in welchem Alter ist, 70 % Netz als Zeitpunkt
+  zum Umstellen (Faustregel aus der Praxis).
+
+## 12 Chemie
+
+- Atommassen: IUPAC. Avogadro-Zahl: seit 2019 exakt festgelegt. Damit sind Molmassen und Gleichungen gesichert.
+- Wie viel Zucker ein Stoff kostet, folgt aus den Elektronen darin. Harz ist teuer: 1 g CBGA braucht 2,3 g Zucker.
+- RuBisCO bindet manchmal Sauerstoff statt CO2. Wie oft, hängt an Temperatur und CO2 [41]. Bei 25 Grad und normaler
+  Luft gehen so im Modell rund 15 % der Fotosynthese verloren.
+- Stickstoff, Kalzium und Magnesium sammeln sich im Blatt mehr als in Wurzel und Stängel [42]. Im Laub stecken 1,1 bis
+  2,1 % Cannabinoide, in der Blüte 15,8 bis 20,4 % [43].
+- Aus THCA wird THC: Raten bei 80, 95 und 110 Grad gemessen [23]. Für Zimmertemperatur ist es geschätzt.
+- Geschätzt: Holzstoff, Fett, Saft je Organ, Blattgrün je Fläche, Aufteilung der übrigen Nährstoffe.
+
 ---
 
 ## Quellen
@@ -242,3 +267,13 @@ Genetik
 Von den Studien habe ich überwiegend Zusammenfassungen gelesen, bei HLVd und der
 Decarboxylierung auch die Ergebnisteile. Alle Formeln im Code sind eigene Näherungen für ein
 Spiel.
+
+Biegen und Chemie
+36. Bastien, Bohr, Moulia, Douady 2013, Schwerkraft und eigene Krümmung, https://pmc.ncbi.nlm.nih.gov/articles/PMC3545775
+37. Wareing, Nasr 1961, Schwerkraft und Führung bei Obstbäumen, https://doi.org/10.1093/oxfordjournals.aob.a083754
+38. Kitazawa u. a. 2008, Knospen an der gebogenen Prunkwinde, https://doi.org/10.1093/pcp/pcn063
+39. Crispim Massuela u. a. 2022, Toppen und Erntezeit, https://pmc.ncbi.nlm.nih.gov/articles/PMC8747189
+40. Knight u. a. 2010, Scrog in Neuseeland, https://doi.org/10.1016/j.forsciint.2010.04.022
+41. Bernacchi u. a. 2001, Temperatur und RuBisCO, https://doi.org/10.1111/j.1365-3040.2001.00668.x
+42. Saloner, Bernstein 2020, Stickstoff und Verteilung in Cannabis, https://pmc.ncbi.nlm.nih.gov/articles/PMC7704455
+43. Jin u. a. 2020, Inhaltsstoffe in Blüte, Laub, Rinde und Wurzel, https://doi.org/10.1038/s41598-020-60172-6

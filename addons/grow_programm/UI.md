@@ -25,7 +25,7 @@ Die Namen dort bleiben, die Werte sind frei. Neue Werte und Funktionen sind erla
     +------------+---------------------------------------------+
 
 - Bezugsgröße 1760 x 990 Einheiten, das Fenster vergrößert alles gleichmäßig.
-- Links stehen immer alle 12 Seiten in vier Gruppen, dazu die eigenen Pflanzen.
+- Links stehen immer alle 13 Seiten in vier Gruppen, dazu die eigenen Pflanzen.
 - Schmal oder hochkant gilt die Handy-Anordnung: 540 breit, eine Spalte, Leiste unten.
 - Kästen verteilen sich auf ein bis drei Spalten, je nach Platz.
 
@@ -41,6 +41,7 @@ Die Namen dort bleiben, die Werte sind frei. Neue Werte und Funktionen sind erla
 | Rechner | drei Spalten | |
 | Zelt | Pflanze in 3D, Zeitleiste, Spulknöpfe | Reiter und Kästen |
 | Auswertung | welcher Grow, Vergleich, Tag | Kennzahlen, Text, 13 Diagramme |
+| Chemie | drei Spalten: Molekül, Reaktionen, Atome | |
 | Grow-Berichte | Balduin, Aufbau, Ernte | Wochen |
 | Versuch, Zucht | Einstellungen | Ergebnis |
 

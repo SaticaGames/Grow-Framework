@@ -1,7 +1,19 @@
-# Grow Framework 4.5
+# Grow Framework 4.6
 
 Anbau, Zucht und Haschisch als Addon für Godot 4.3 oder neuer. Es braucht nichts aus einem
 anderen Spiel. Die Recherche dahinter steht in `PFLANZE.md`.
+
+## Neu in 4.6
+
+- **Echtes Modell fürs Biegen** (`GrowHaltung`): Heruntergebundene Triebe stehen wieder auf, verholzen und treiben auf
+  dem liegenden Stück aus. Dazu `lst()`, `spanne_netz()`, `lass_frei()`, `netz_voll()`, neues `knicke()`.
+  Alles Weitere in `BOTANIK.md`.
+- **Chemie** (`GrowChemie`, `GrowMolekuele`): jede Reaktion mit Summenformel, kein Atom geht verloren.
+- Stängel sind jetzt Bögen und so dick, wie es zu dem passt, was sie tragen. Schnüre und Netz sind zu sehen. Das Malen geht gut
+  anderthalbmal so schnell.
+- **Für Spiele wichtig:** `binde_runter()` gibt `false` zurück, wenn gerade nichts zu biegen ist. `netz_gut` spannt ein
+  Netz, das auch gezeichnet wird (`GrowBild.netz_malen = false` schaltet es ab). `GrowRaum.netz` wirkt jetzt auch auf botanische Pflanzen.
+  Unberührte Pflanzen wachsen genau wie vorher, alte Spielstände laden.
 
 ## Neu in 4.5
 

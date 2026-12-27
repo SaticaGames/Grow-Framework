@@ -55,6 +55,7 @@ func baue() -> void:
 	sim = u.sim if u else ProgSim.new()
 	sim.fest = true
 	sim.sichern = true
+	sim.rechne_chemie = true
 	kammer.baue(270, 230)
 	add_child(kammer)
 	kammer.stelle_hinein(sim)

@@ -12,10 +12,11 @@ F5 startet `programm.tscn`. Sechs Seiten, alles auf dem Gerät, ohne KI, ohne In
 |---|---|
 | Tagebuch | Echte Pflanzen eintragen, Fotos, was heute ansteht, laufender Plan bei Problemen, Ernten vergleichen |
 | Hilfe | Was hat sie? Dann ein Plan mit Terminen und Nachkontrolle, und im Modell: Was bringt es, jetzt zu handeln? Wie lange noch? Soll ich toppen, entlauben, umstellen, spülen ...? |
-| Wissen | 116 Einträge zum Suchen, bei jedem steht, wie sicher er ist. Dazu das Harzbuch: 32 Hasch-Arten und die eigene Sammlung |
+| Wissen | 120 Einträge zum Suchen, bei jedem steht, wie sicher er ist. Dazu das Harzbuch: 32 Hasch-Arten und die eigene Sammlung |
 | Rechner | Licht, Lampe, Luft, Strom, Dünger, Ablaufwasser, Trocknen, Kalender, was erlaubt ist |
-| Zelt | Eine Pflanze wachsen lassen, eingreifen, Blatt und Blüte, Duft, Schädlinge. Vor- und zurückspulen, in der Vergangenheit etwas ändern und von dort neu wachsen lassen |
+| Zelt | Eine Pflanze wachsen lassen, eingreifen, mit LST oder Scrog-Netz formen, Blatt und Blüte, Duft, Schädlinge. Vor- und zurückspulen, in der Vergangenheit etwas ändern und von dort neu wachsen lassen |
 | Auswertung | Ein simulierter Grow in 13 Diagrammen, was gebremst hat, Vergleich mit einem anderen Grow, Tabelle für Excel |
+| Chemie | Jede Reaktion der Pflanze mit Gleichung, 32 Moleküle zum Drehen, Atome zählen: Keins geht verloren. Harz erhitzen |
 | Labor | Grow-Berichte simulieren, echte Grows von Freunden eintragen und nachbauen, zwei Gruppen gegeneinander testen, Sorten kreuzen und auslesen |
 
 Am PC stehen alle Seiten in einer Leiste links, der Inhalt in bis zu drei Spalten. Esc geht zurück,
@@ -45,6 +46,7 @@ Recherche mit Quellen: [PFLANZE.md](addons/grow_framework/PFLANZE.md)
 | `filme/hasch.tscn` | Wie Hasch entsteht | 21 s |
 | `filme/ernte.tscn` | Wann ist sie reif? | 22 s |
 | `filme/bericht.tscn` | Balduin Knaster baut an, macht Fehler und erntet. Jede Nummer ist ein anderer Film | 20 bis 30 s |
+| `filme/lst.tscn`, `filme/scrog.tscn` | Dasselbe über Herunterbinden und das Netz | 25 s |
 
 1. Szene öffnen und im Inspektor Werte ändern. Bei Licht und Dünger stehen sie in `vorlagen/`.
 2. Oben rechts die Filmklappe (Movie Maker) einschalten und F6 drücken.
@@ -79,6 +81,8 @@ godot --headless test/terpene.tscn     # Terpene
 godot --headless test/wissen.tscn      # Suche, Diagnose, Rechner
 godot --headless test/hilfe.tscn       # Tagebuch, Wie lange noch, Soll ich
 godot --headless test/spulen.tscn      # Zurückspulen und Auswertung
+godot --headless test/form.tscn        # Biegen, Schnüre, Netz
+godot --headless test/chemie.tscn      # jede Gleichung, jedes Atom über einen ganzen Grow
 godot --headless test/bericht.tscn     # Berichte, Problemlöser, echte Grows, Harzbuch
 godot --headless test/programm.tscn    # jede Sorte bis zur Ernte, jede Seite
 ```

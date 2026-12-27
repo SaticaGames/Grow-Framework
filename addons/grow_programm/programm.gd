@@ -5,11 +5,11 @@ extends Control
 
 const SEITEN := [["tagebuch", "Tagebuch"], ["hilfe", "Hilfe"], ["wissen", "Wissen"], ["rechner", "Rechner"], ["zelt", "Zelt"], ["labor", "Labor"]]
 # Seiten, die sich einen Platz in der Leiste teilen.
-const MAPPEN := {"hilfe": [["diagnose", "Was hat sie?"], ["reife", "Wie lange noch?"], ["rat", "Soll ich?"]], "wissen": [["nachschlag", "Nachschlagen"], ["harzbuch", "Harzbuch"]], "zelt": [["pflanze", "Zelt"], ["auswertung", "Auswertung"]], "labor": [["bericht", "Berichte"], ["versuch", "Versuch"], ["zucht", "Zucht"]]}
+const MAPPEN := {"hilfe": [["diagnose", "Was hat sie?"], ["reife", "Wie lange noch?"], ["rat", "Soll ich?"]], "wissen": [["nachschlag", "Nachschlagen"], ["harzbuch", "Harzbuch"]], "zelt": [["pflanze", "Zelt"], ["auswertung", "Auswertung"], ["chemie", "Chemie"]], "labor": [["bericht", "Berichte"], ["versuch", "Versuch"], ["zucht", "Zucht"]]}
 const DATEI := "user://programm.json"
 # So stehen die Seiten am PC in der Seitenleiste. Am Handy gelten SEITEN und MAPPEN.
 const GRUPPEN := [["Meine Pflanzen", [["tagebuch", "Übersicht"]]], ["Hilfe", [["diagnose", "Was hat sie?"], ["reife", "Wie lange noch?"], ["rat", "Soll ich ...?"]]],
-	["Nachschlagen", [["nachschlag", "Wissen"], ["harzbuch", "Harzbuch"], ["rechner", "Rechner"]]], ["Ausprobieren", [["pflanze", "Zelt"], ["auswertung", "Auswertung"], ["bericht", "Grow-Berichte"], ["versuch", "Versuch"], ["zucht", "Zucht"]]]]
+	["Nachschlagen", [["nachschlag", "Wissen"], ["harzbuch", "Harzbuch"], ["rechner", "Rechner"]]], ["Ausprobieren", [["pflanze", "Zelt"], ["auswertung", "Auswertung"], ["chemie", "Chemie"], ["bericht", "Grow-Berichte"], ["versuch", "Versuch"], ["zucht", "Zucht"]]]]
 var seiten := {}
 var rollen := {}
 var knoepfe := {}          # Leiste am Handy
@@ -84,7 +84,7 @@ func _baue(d: Dictionary) -> void:
 	_gitter.columns = SEITEN.size()
 	_gitter.add_theme_constant_override("h_separation", 4)
 	_unten.add_child(_gitter)
-	var neu := {"tagebuch": ProgTagebuch, "reife": ProgReife, "rat": ProgRat, "pflanze": ProgPflanze, "auswertung": ProgAuswertung, "diagnose": ProgDiagnose, "nachschlag": ProgWissen, "harzbuch": ProgHarz, "bericht": ProgBericht, "rechner": ProgRechner, "versuch": ProgVersuch, "zucht": ProgZucht}
+	var neu := {"tagebuch": ProgTagebuch, "reife": ProgReife, "rat": ProgRat, "pflanze": ProgPflanze, "auswertung": ProgAuswertung, "chemie": ProgChemie, "diagnose": ProgDiagnose, "nachschlag": ProgWissen, "harzbuch": ProgHarz, "bericht": ProgBericht, "rechner": ProgRechner, "versuch": ProgVersuch, "zucht": ProgZucht}
 	for x in SEITEN:
 		var id: String = x[0]
 		var b := GrowStil.an().knopf(x[1], func(): zeige(id), "still", 60)
@@ -152,6 +152,7 @@ func _baue(d: Dictionary) -> void:
 		if _bereit: _sichere())
 	var aw: ProgAuswertung = seiten.auswertung
 	aw.zelt = seiten.pflanze.sim
+	seiten.chemie.zelt = seiten.pflanze.sim
 	seiten.pflanze.lauf_fertig.connect(aw.behalte)
 	seiten.pflanze.auswerten.connect(func(): zeige("auswertung"))
 	aw.zum_zelt.connect(func(): zeige("pflanze"))

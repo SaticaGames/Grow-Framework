@@ -25,6 +25,8 @@ var tag := 0.0
 var spur: GrowSpur             # schreibt jeden Tag mit, wenn gesetzt
 var sichern := false           # dazu je Tag ein Schnappschuss, dann kann man zurückspulen
 var fest := false              # Zufall je Stunde festlegen: Dieselbe Lage ergibt dann immer dasselbe
+var rechne_chemie := false     # jede Reaktion verbuchen, siehe GrowChemie
+var chemie: GrowChemie
 var liter_ges := 0.0
 var _ppf1 := 1.0
 var _stunde := 0
@@ -37,6 +39,7 @@ func starte(s: GrowSorte, substrat := "erde", topf := 11.0, saat := 0, genom := 
 	for k in get_children(): k.free()
 	ernte = null
 	netz_gemeldet = false
+	chemie = null
 	tag = 0.0
 	_stunde = 0
 	liter_ges = 0.0
@@ -103,6 +106,7 @@ func stunde() -> void:
 	if fest: seed(hash([pflanze.saat if is_instance_valid(pflanze) else 0, _stunde]))
 	if ernte:
 		ernte.schritt(60.0, trocken_feuchte, trocken_temp)
+		if chemie and _stunde % 24 == 0: chemie.trockne(ernte, GrowPflanze.raffer(), trocken_temp)
 		if ernte.glas and _stunde % 24 == 0: ernte.luefte()
 		_stunde += 1
 		return
@@ -124,6 +128,11 @@ func stunde() -> void:
 	raum.temp = t - (raum.kronen_temp() - raum.temp)
 	raum.feuchte = feuchte
 	pflanze._schritt(60.0)
+	if rechne_chemie:
+		if chemie == null:
+			chemie = GrowChemie.new()
+			chemie.beginne(pflanze)
+		elif _stunde % 24 == 23: chemie.rechne_tag(pflanze)
 	if raum.tank:
 		if _stunde % 72 == 0:
 			raum.tank.leere()
@@ -263,6 +272,7 @@ static func _setze(o: Object, d: Dictionary) -> void:
 func foto() -> Dictionary:
 	var d := {"uhr": GrowZeit.minute, "raum": _kopie(raum), "sammel": _sammel.duplicate(true)}
 	for e in EINSTELLUNG: d[e] = get(e)
+	if chemie: d["chemie"] = chemie.foto()
 	if ernte: d["ernte"] = _kopie(ernte)
 	else: d["pflanze"] = _kopie(pflanze)
 	return d
@@ -273,6 +283,7 @@ func _stelle_her(d: Dictionary) -> void:
 	_sammel = d.sammel.duplicate(true)
 	GrowZeit.minute = d.uhr
 	_setze(raum, d.raum)
+	chemie = GrowChemie.aus_foto(d.chemie) if d.has("chemie") else null
 	if d.has("ernte"):
 		if ernte == null: ernte = GrowErnte.new()
 		_setze(ernte, d.ernte)

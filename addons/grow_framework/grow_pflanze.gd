@@ -1081,6 +1081,7 @@ func _schritt_botanisch(m: float) -> void :
         # bei EC 12 blieb nur etwa ein Drittel des Ertrags (Baas & Wijnen 2023).
         var salzbremse:= clampf(1.0 - maxf(0.0, ec_last() - LAST_AB) * 0.095, 0.15, 1.0)
         bekommen = boden.nimm_wasser(minf(durst, schafft) * boden.zugkraft() * salzbremse * clampf(boden.luft() * 1.4, 0.1, 1.0))
+    bau.chem_wasser += bekommen
     _verbrauch = durst / maxf(boden.nutzbar(), 0.05) * 100.0 / mm
     var wassernot: float = clampf(bekommen / durst, 0.0, 1.0) if durst > 0.000001 else 1.0
     if steckling and bau.m_wurzel < 0.05: wassernot = maxf(wassernot, clampf((rf - 40.0) / 35.0, 0.0, 0.7))

@@ -67,6 +67,20 @@ func _ready() -> void:
 		for r in ProgPflanze.REITER:
 			p.zeige(r[0]); await _bild("%d_zelt_%s" % [i, r[0]])
 			i += 1
+	if will("chemie"):
+		var p: ProgPflanze = g.seiten.pflanze
+		g.zeige("pflanze")
+		p.neue_pflanze("white_widow", {}, 4711); p.laufe(0)
+		for h in 24 * 70: p.sim.stunde()
+		g.zeige("chemie"); await _bild("50_chemie")
+		g.rollen.zelt.scroll_vertical = 900; await _bild("51_chemie2")
+		g.rollen.zelt.scroll_vertical = 1900; await _bild("52_chemie3")
+		g.rollen.zelt.scroll_vertical = 0
+		var c: ProgChemie = g.seiten.chemie
+		for x in [["bau", "chlorophyll_a"], ["duft", "limonen"], ["harz", "cbn"]]:
+			c._gruppe = x[0]; c._stoff = x[1]; c._zeige(); await _bild("53_" + x[1])
+		g.rollen.zelt.scroll_vertical = 3200; await _bild("54_chemie4")
+		g.rollen.zelt.scroll_vertical = 4600; await _bild("55_chemie5")
 	if will("formen"):
 		g.zeige("pflanze")
 		var p: ProgPflanze = g.seiten.pflanze
