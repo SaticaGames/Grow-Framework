@@ -1,7 +1,30 @@
-# Grow Framework 3.6
+# Grow Framework 4.0
 
 Anbau, Zucht und Haschisch als Addon für Godot 4.3 oder neuer. Es braucht nichts aus einem
 anderen Spiel. Die Recherche dahinter steht in `PFLANZE.md`.
+
+## Neu in 4.0
+
+- **Terpene.** `GrowTerpene`: zehn Stoffe, acht Genorte, vererbbar. `pflanze.terpene()` gibt mg/g,
+  `ernte.terpene()` nach Trocknen und Lagern, `GrowTerpene.geruch(t)` den Geruch in Worten.
+- **Blatt und Blüte.** `pflanze.massen()` sagt in Gramm, woraus sie besteht. `GrowAnteil` zeigt es
+  als 100 Kästchen, `GrowDuft` die Terpene als Balken. `pflanze.verlauf` ist ihr Tagebuch.
+- **Ernteanteil stimmt.** Vorher 34 bis 39 %, jetzt 51 bis 72 % (gemessen 56 bis 73 %). In der Blüte
+  räumt sie altes Laub leer. Der Stretch ist etwas kürzer.
+- **Schädlinge als Tiere.** Eier, Junge, Puppen, Erwachsene, je nach Temperatur. Neu:
+  Hanfgallmilben, Weiße Fliegen, die Nützlinge Phytoseiulus und Schlupfwespen, `pflanze.blattprobe(10)`
+  und `pflanze.tiere()`. `befall[id].zahl` gibt es weiter, alte Spielstände laufen.
+- **Programm.** `addons/grow_programm` mit `programm.tscn`. Spiele brauchen es nicht.
+
+**Was sich für Spiele ändert:** Pflanzen haben weniger Blatt und Stiel, bleiben etwas kleiner, und
+Schädlinge starten langsamer, werden aber heftiger, wenn man nichts tut.
+
+```gdscript
+var a := GrowAnteil.new(); a.zeige(pflanze.massen())
+var d := GrowDuft.new();   d.zeige(ernte.terpene(), ernte.terpene_frisch)
+sorte.duft = "terpinolen"  # oder karyo_limonen, myrcen_pinen
+print(GrowPlage.tempo("spinnmilben", 25.0, 60.0))  # Wachstum je Tag, wird ausgerechnet
+```
 
 ## Neu in 3.6
 

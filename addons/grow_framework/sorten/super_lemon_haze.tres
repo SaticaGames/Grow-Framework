@@ -18,6 +18,7 @@ harz = 1.1
 schimmelfest = 0.4
 tag_max = 13.5
 auto_bluete = false
+duft = "terpinolen"
 blatt = 0
 knospe = 0
 streuung = 0.05

@@ -181,7 +181,7 @@ func trichome() -> String:
     if bluete < 0.45: return "Noch kaum Trichome"
     if bluete < 0.85: return "Klar: zu früh"
     if bluete < 1.0: return "Teils milchig: bald"
-    return "Milchig, erste bernstein: jetzt ernten" if bluete < 1.2 else "Viel Bernstein: macht müde"
+    return "Milchig, erste bernstein: jetzt ernten" if bluete < 1.2 else "Viel Bernstein: überreif"
 
 func trichom_anteile() -> Dictionary: return GrowBiologie.trichome(bluete)
 
@@ -190,6 +190,55 @@ func thc_jetzt() -> float:
     var anteil: float = GrowGenetik.cannabinoide(genom).thc if not genom.is_empty() else 1.0
     if botanisch() and bau: anteil *= bau.wirkstoff()
     return gen("thc") * anteil * GrowBiologie.thc(bluete) * (1.0 + 0.08 * trockenreiz) * (0.75 + 0.25 * gesund) * (0.7 if samen else 1.0) * GrowSeuche.faktor(infekt, "thc")
+
+# Terpene in mg je g trockener Blüte, je Stoff. Licht zählt, was die Krone im Schnitt bekommt.
+func terpene() -> Dictionary:
+    if not weiblich or bluete <= 0.05 or genom.is_empty(): return {}
+    var oben:= 1000.0 if _dosis <= 0.0 else _dosis
+    # Mehr Harzköpfe heißt auch mehr Terpene, aber nicht eins zu eins (Smith 2022: Zusammenhang 0,37).
+    var menge:= float(pheno.get("terpen", 1.0)) * pow(maxf(sorte.harz * float(pheno.get("harz", 1.0)), 0.2), 0.4) * (0.7 + 0.3 * gesund) * GrowSeuche.faktor(infekt, "harz") * (0.6 if samen else 1.0)
+    return GrowTerpene.an_der_pflanze(genom, menge, bluete, oben, aroma)
+
+# Woraus die Pflanze gerade besteht, alles in g Trockenmasse.
+#   bluete      die ganzen Blüten, so wie die Studien wiegen
+#   zuckerblatt der Teil davon, der beim Trimmen abfällt (geschätzt)
+#   blatt, stamm, wurzel, welk (in der Blüte schon abgefallen)
+#   ernteanteil Blüte an allem, was über der Erde steht
+func massen() -> Dictionary:
+    var d:= {"bluete": 0.0, "blatt": 0.0, "stamm": 0.0, "wurzel": 0.0, "welk": 0.0}
+    if bau:
+        d.bluete = bau.knospen_masse(); d.blatt = bau.m_blatt; d.stamm = bau.m_stamm; d.wurzel = bau.m_wurzel; d.welk = bau.laub_abgefallen
+    else:
+        # Ohne Bau aus dem Ertrag zurückgerechnet, mit dem mittleren Ernteanteil der Studien.
+        var fertig:= gen("ertrag") * pow(clampf(wuchs, 0.0, 1.3), 1.3)
+        d.bluete = ertrag() * (1.0 - GrowErnte.LAGER) if bluete > 0.1 and weiblich else 0.0
+        if bluete < 0.7: d.bluete *= clampf(bluete / 0.7, 0.0, 1.0)
+        d.blatt = fertig * (0.34 - 0.14 * clampf(bluete, 0.0, 1.0)); d.stamm = fertig * 0.24; d.wurzel = fertig * 0.14
+    var oben: float = d.bluete + d.blatt + d.stamm
+    d["zuckerblatt"] = d.bluete * zuckerblatt_anteil()
+    d["reine_bluete"] = d.bluete - d.zuckerblatt
+    d["oben"] = oben
+    d["ernteanteil"] = d.bluete / oben if oben > 0.001 else 0.0
+    d["blatt_je_bluete"] = (d.blatt + d.zuckerblatt) / d.reine_bluete if d.reine_bluete > 0.05 else 0.0
+    d["laub_m2"] = laubflaeche()
+    d["lai"] = bau.lai() if bau else 0.0
+    return d
+
+# Wie viel von der Blüte aus kleinen Blättern besteht. Luftige Blüten aus dem Schatten sind
+# blättriger. Dazu gibt es kaum Messungen, die Spanne 15 bis 35 % ist geschätzt.
+func zuckerblatt_anteil() -> float:
+    var hell:= bau.wirkstoff() if bau else 0.95
+    return clampf(0.20 + (1.0 - hell) * 0.9 + (0.06 if bluete < 0.8 else 0.0), 0.15, 0.35)
+
+# Tagebuch der Pflanze: einmal je Pflanzentag, höchstens 400 Einträge. Daraus kommen die Kurven.
+var verlauf: = []
+var _verlauf_tag: = -1
+func _schreibe_verlauf() -> void :
+    if int(alter) == _verlauf_tag: return
+    _verlauf_tag = int(alter)
+    var m:= massen()
+    verlauf.append([_verlauf_tag, snappedf(m.blatt, 0.01), snappedf(m.stamm, 0.01), snappedf(m.wurzel, 0.01), snappedf(m.bluete, 0.01), snappedf(thc_jetzt(), 0.01), snappedf(GrowTerpene.summe(terpene()), 0.01), snappedf(plage, 0.001)])
+    if verlauf.size() > 400: verlauf.pop_front()
 
 func haltung() -> float:
     if not lebt(): return -1.0
@@ -266,10 +315,7 @@ const DEUTUNG: = {"Durst": ["Alle Blätter hängen, der Topf ist leicht.", "Sie 
                 "Luft zu feucht (VPD)": ["Weiche, große Blätter, kaum Durst.", "Sie verdunstet nichts, also zieht sie auch keine Nahrung hoch.", "Lüften, entfeuchten."], 
                 "Männchen": ["Kleine Kugeln statt weißer Fäden.", "Männliche Pflanze.", "Raus damit, oder absichtlich Pollen sammeln."], 
                 "Zwitter": ["Gelbe Bananen in der Knospe.", "Zu viel Stress. Sie bestäubt sich selbst.", "Früh ernten. Die Samen werden fast alle weiblich."], 
-                "Topf zu klein": ["Sie wächst nicht mehr weiter.", "Die Wurzeln drehen sich im Kreis.", "Umtopfen."], 
-                "Trauermücken": ["Kleine schwarze Mücken über der Erde.", "Die Larven fressen in nasser Erde an den Wurzeln.", "Trocken werden lassen, Neem."], 
-                "Spinnmilben": ["Feine helle Punkte, später Gespinst.", "Milben mögen es warm und trocken.", "Einsprühen, Luft feuchter."], 
-                "Thripse": ["Silbrige Kratzer mit schwarzen Punkten.", "Winzige Insekten raspeln die Blätter an.", "Einsprühen, nach ein paar Tagen nochmal."]}
+                "Topf zu klein": ["Sie wächst nicht mehr weiter.", "Die Wurzeln drehen sich im Kreis.", "Umtopfen."]}
 
 # Was man sieht, warum, und was hilft. Für Krankheiten und Schädlinge aus deren Tabellen.
 func _seuche_text(t: String) -> Array:
@@ -569,6 +615,8 @@ func ernte() -> GrowErnte:
     e.samen = samen
     e.thc = thc_jetzt()
     e.aroma = clampf(aroma, 0.1, 1.0)
+    e.terpene_frisch = terpene()
+    e.massen = massen()
     e.pheno = pheno.duplicate()
     e.pheno["harz"] = float(e.pheno.get("harz", 1.0)) * b("harz") * (1.02 if dunkel >= 30.0 else 1.0) * (1.0 + 0.1 * trockenreiz) * GrowSeuche.faktor(infekt, "harz")
     e.genom = genom.duplicate(true)
@@ -722,6 +770,7 @@ func _schritt(m: float) -> void :
     if _seit_melden >= 59.0:
         _seit_melden = 0.0
         _melde()
+        _schreibe_verlauf()
     zeichne()
 
 func _bluetenrisiko(d: float, r: GrowRaum, an: bool, rf: float, luft: float) -> void :
@@ -785,7 +834,8 @@ func _schaedlinge(d: float, temp: float, rf: float, luft: float) -> void :
     if infekt.has("pythium"): faeule = maxf(faeule, float(infekt.pythium.staerke))
 
     # Schädlingspopulationen.
-    GrowPlage.schritt(befall, helfer, d, temp, rf, luft)
+    var laub_m2: float = laubflaeche()
+    GrowPlage.schritt(befall, helfer, d, temp, rf, luft, laub_m2, topf_liter, clampf(maxf(nass, (wasser - 45.0) / 45.0), 0.0, 1.0))
     # Neuer Befall von außen. Trockene warme Luft holt Milben, nasse Erde holt Mücken.
     if befall.is_empty() and randf() < b("plage"):
         var n: = ""
@@ -793,6 +843,7 @@ func _schaedlinge(d: float, temp: float, rf: float, luft: float) -> void :
         elif rf < 45.0 and temp > 25.0 and randf() < d * 0.09 * luft * luft: n = "spinnmilben"
         elif temp > 19.0 and temp < 27.0 and randf() < d * 0.05: n = "blattlaeuse"
         elif randf() < d * 0.04 * luft * luft: n = "thripse"
+        elif echt() and randf() < d * 0.012: n = "weisse_fliege"
         if n != "": bekomme_plage(n, 0.02)
     plage = GrowPlage.druck(befall)
     # Ab einem gewissen Punkt sieht es jeder, auch ohne zu suchen.
@@ -843,12 +894,12 @@ func zeichne() -> void :
     add_child(_bild)
 
 
-const FELDER:= ["alter", "wuchs", "bluete", "bluete_tag", "wasser", "naehrstoffe", "ph", "ec", "gesund", "qualitaet", "weiblich", "geschlecht_bekannt", "stress", "mangel", "brand", "nass", "schimmel", "plage", "plage_name", "lichtstress", "zwitter", "samen", "triebe", "gebunden", "entlaubt", "saat", "topf_liter", "realismus", "steckling", "feminisiert", "pheno", "_lichtmittel", "_phase", "wurzel", "salz", "bodenleben", "faeule", "geknickt", "lolli", "schwazz", "gemulcht", "dunkel", "speicher", "saft", "reiz", "trockenreiz", "aroma", "samen_reif", "samen_weiblich", "mehltau", "_dosis", "netz_gut", "rueckstand", "_bot_uhr", "spalt", "vpd_stress"]
+const FELDER:= ["alter", "wuchs", "bluete", "bluete_tag", "wasser", "naehrstoffe", "ph", "ec", "gesund", "qualitaet", "weiblich", "geschlecht_bekannt", "stress", "mangel", "brand", "nass", "schimmel", "plage", "plage_name", "lichtstress", "zwitter", "samen", "triebe", "gebunden", "entlaubt", "saat", "topf_liter", "realismus", "steckling", "feminisiert", "pheno", "_lichtmittel", "_phase", "wurzel", "salz", "bodenleben", "faeule", "geknickt", "lolli", "schwazz", "gemulcht", "dunkel", "speicher", "saft", "reiz", "trockenreiz", "aroma", "samen_reif", "samen_weiblich", "mehltau", "_dosis", "netz_gut", "rueckstand", "_bot_uhr", "spalt", "vpd_stress", "_verlauf_tag"]
 func speichern() -> Dictionary:
     var d:= {"sorte": sorte.speichern(), "vater": vater.speichern() if vater else null, "substrat": substrat.id, 
         "genom": GrowGenetik.speichern(genom) if not genom.is_empty() else null, "vater_genom": GrowGenetik.speichern(vater_genom) if not vater_genom.is_empty() else null, 
         "infekt": infekt.duplicate(true), "befall": befall.duplicate(true), "helfer": helfer.duplicate(true), "entdeckt": entdeckt.duplicate(), 
-        "bau": bau.speichern() if bau else null, "boden": boden.speichern() if boden else null, "standflaeche": standflaeche, "versorgt": _versorgt.duplicate()}
+        "bau": bau.speichern() if bau else null, "boden": boden.speichern() if boden else null, "standflaeche": standflaeche, "versorgt": _versorgt.duplicate(), "verlauf": verlauf.duplicate(true)}
     for f in FELDER: d[f] = get(f).duplicate() if get(f) is Dictionary else get(f)
     return d
 func laden(d: Dictionary) -> void :
@@ -863,6 +914,7 @@ func laden(d: Dictionary) -> void :
     befall = d.get("befall", {}).duplicate(true) if d.get("befall") is Dictionary else {}
     helfer = d.get("helfer", {}).duplicate(true) if d.get("helfer") is Dictionary else {}
     entdeckt = d.get("entdeckt", {}).duplicate() if d.get("entdeckt") is Dictionary else {}
+    verlauf = d.get("verlauf", []).duplicate(true) if d.get("verlauf") is Array else []
     if not d.has("_dosis"): _dosis = pow(maxf(_lichtmittel, 0.05), 1.0 / 0.6) * 316.0
     substrat = GrowSubstrat.nach(d.get("substrat", "erde"))
     standflaeche = d.get("standflaeche", 0.0)
@@ -1076,7 +1128,7 @@ func _schritt_botanisch(m: float) -> void :
     if float(u.brennt) > 0.05: bau.schaden("licht", float(u.brennt) * d * 1.6, true)
     if temp > 33.0 and hell: bau.schaden("hitze", (temp - 33.0) * d * 0.12, true)
     if zuviel > 0.1: bau.schaden("hitze", zuviel * d * 0.35, true)
-    if GrowPlage.druck(befall) > 0.1: bau.schaden("wind", GrowPlage.druck(befall) * d * 0.7, false)
+    _frass(d)
     if r and r.wetter and not r.wetter.gewaechshaus: _unwetter(d, r.wetter)
     stress = maxf(0.0, stress - dp * 0.45)
     if hell: aroma = lerpf(aroma, GrowBiologie.aroma_waerme(temp), clampf(dp * (0.3 if bluete > 0.4 else 0.0), 0.0, 1.0))
@@ -1113,7 +1165,38 @@ func _schritt_botanisch(m: float) -> void :
     if _seit_melden >= 59.0:
         _seit_melden = 0.0
         _melde()
+        _schreibe_verlauf()
     zeichne()
+
+# Fraß sitzt da, wo die Tiere sitzen, nicht einfach unten.
+func _frass(d: float) -> void :
+    for id in befall:
+        var z: float = befall[id].get("zahl", 0.0)
+        if z < 0.05 or GrowPlage.ARTEN[id].wo != "blatt": continue
+        var w:= GrowPlage.auf_blaettern(bau, id, befall[id])
+        var hoch:= 0.0
+        for x in w: hoch = maxf(hoch, x)
+        if hoch <= 0.0: continue
+        for i in w.size():
+            if w[i] <= 0.0: continue
+            bau.k_schaden[i] = clampf(bau.k_schaden[i] + z * float(GrowPlage.ARTEN[id].schaden) * d * 0.7 * w[i] / hoch, 0.0, 1.0)
+            if bau.k_schaden[i] > 0.12 and bau.k_mangel[i] < 0.1: bau.k_zeichen[i] = GrowAufbau.ZEICHEN.find("frass")
+
+# Blattfläche in m². Ohne botanischen Bau wird sie aus dem Wuchs geschätzt.
+func laubflaeche() -> float: return maxf(0.02, bau.blattflaeche() if bau else wuchs * 0.6)
+
+# Schädlinge in Tieren gezählt, für Berichte und die Lupe.
+func tiere() -> Dictionary:
+    var l:= {}
+    for id in befall: if GrowPlage.ARTEN.has(id): l[id] = GrowPlage.zaehle(id, befall[id], laubflaeche(), topf_liter)
+    return l
+
+# n Blätter umdrehen und zählen. So kontrolliert ein Profi.
+func blattprobe(n:= 10) -> Dictionary:
+    if bau == null: return {"blaetter": 0, "arten": {}}
+    var p:= GrowPlage.blattprobe(bau, befall, n, laubflaeche(), topf_liter)
+    for id in p.arten: entdeckt[id] = true
+    return p
 
 # Sturm bricht Triebe. Angebundene halten.
 func _unwetter(d: float, w: GrowWetter) -> void :

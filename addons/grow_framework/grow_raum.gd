@@ -398,7 +398,7 @@ func _tafeln(m: float) -> void :
     _tafel_uhr = 0.0
     for p in pflanzen():
         for id in p.befall:
-            if id in ["trauermuecken", "thripse", "blattlaeuse"] and float(p.befall[id].get("zahl", 0.0)) > 0.015: p.entdeckt[id] = true
+            if id in ["trauermuecken", "thripse", "blattlaeuse", "weisse_fliege"] and float(p.befall[id].get("zahl", 0.0)) > 0.015: p.entdeckt[id] = true
 
 func _bewaessere(m: float) -> void :
     tank.schritt(m, temp, strom)

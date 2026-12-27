@@ -4,6 +4,19 @@ Anbau, Zucht und Haschisch als Addon für Godot 4.3 oder neuer. Jede Pflanze bes
 Trieben, Blättern und Knospen und wächst aus ihrem eigenen Licht, Wasser und Futter. Der Kern ist
 an veröffentlichten Versuchen geeicht. Von Satica.
 
+## Das Programm
+
+F5 startet `programm.tscn`. Sechs Seiten, alles auf dem Gerät, ohne KI, ohne Internet, ohne Konto:
+
+| Seite | Was sie kann |
+|---|---|
+| Pflanze | Wachsen lassen, eingreifen, Blatt und Blüte, Duft, Schädlinge, Verlauf, Trocknen |
+| Diagnose | Fragt gezielt nach und rechnet aus, was am besten passt |
+| Wissen | 100 Einträge zum Suchen, bei jedem steht, wie sicher er ist |
+| Rechner | Licht, Luft, Strom, Dünger, Trocknen, Kalender, was erlaubt ist |
+| Versuch | Zwei Gruppen gegeneinander, mit Prüfung auf Zufall |
+| Zucht | Kreuzen, bis 200 Samen auslesen, die beste behalten |
+
 ## Einbauen
 
 1. `addons/grow_framework` ins eigene Projekt kopieren.
@@ -36,7 +49,11 @@ Kurven ein Modell.
 ## Tests
 
 ```
-godot --headless test/jagd.tscn
+godot --headless test/jagd.tscn        # Pflanze gegen Versuche
+godot --headless test/plage.tscn       # Schädlinge gegen gemessene Raten
+godot --headless test/terpene.tscn     # Terpene
+godot --headless test/wissen.tscn      # Suche, Diagnose, Rechner
+godot --headless test/programm.tscn    # jede Sorte bis zur Ernte, jede Seite
 ```
 
 Vergleicht das Modell mit den Versuchen und sucht nach bekannten Fehlern.

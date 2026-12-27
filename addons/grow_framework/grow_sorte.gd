@@ -18,6 +18,8 @@ extends Resource
 @export_range(0.5, 3.5, 0.05) var bestand:= 1.0
 @export_range(12.0, 16.0, 0.25) var tag_max:= 14.0
 @export var auto_bluete:= false
+## Duftrichtung der Linie, siehe GrowTerpene.RICHTUNGEN. Leer: aus dem Namen gewürfelt, aber immer gleich.
+@export var duft:= ""
 @export_enum("Hell", "Dunkel", "Lila") var blatt:= 0
 @export_enum("Orange", "Frostig", "Violett") var knospe:= 0
 @export_group("Zucht")
@@ -27,14 +29,14 @@ extends Resource
 # Das Erbgut der Linie. Leer heißt: wird beim ersten Gebrauch aus den Werten oben erzeugt.
 var genom: = {}
 const VERERBT:= ["bluete_tage", "wuchs", "ertrag", "hoehe", "geruch", "thc", "harz", "schimmelfest", "bestand"]
-const FELDER:= ["name", "info", "zuechter", "bluete_tage", "wuchs", "ertrag", "hoehe", "geruch", "preis", "thc", "harz", "schimmelfest", "bestand", "auto_bluete", "tag_max", "blatt", "knospe", "streuung", "generation", "eltern"]
+const FELDER:= ["name", "info", "zuechter", "bluete_tage", "wuchs", "ertrag", "hoehe", "geruch", "preis", "thc", "harz", "schimmelfest", "bestand", "auto_bluete", "tag_max", "duft", "blatt", "knospe", "streuung", "generation", "eltern"]
 
 
 # Das Erbgut dieser Linie, bei Bedarf erzeugt.
 func erbgut() -> Dictionary:
     if genom.is_empty():
         var saat: = hash(name + zuechter) & 0x7fffffff
-        genom = GrowGenetik.neu(saat, maxf(streuung, 0.03), auto_bluete, "I", schimmelfest > 0.85)
+        genom = GrowGenetik.neu(saat, maxf(streuung, 0.03), auto_bluete, "I", schimmelfest > 0.85, duft)
     return genom
 
 # Ein einzelnes Samenkorn dieser Linie. Jede Saat fällt anders aus, so wie in echt.

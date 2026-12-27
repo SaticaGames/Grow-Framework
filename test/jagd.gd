@@ -98,7 +98,7 @@ func versuch(ppfd: float, s: int, best: float, plan: Array, flaeche: float) -> D
 		if i % 72 == 0: r.tank.leere(); r.tank.fuelle(40.0, 5.8, 2.0)
 		z().minute += 60.0
 		r._schritt(60.0); p._schritt(60.0)
-	var d := {'g_m2': p.ertrag() / flaeche, 'HI': p.bau.knospen_masse() / (p.bau.masse() - p.bau.m_wurzel), 'LAI': p.bau.lai()}
+	var d := {'g_m2': p.ertrag() / flaeche, 'k': p.bau.knospen_masse() / flaeche, 'b': p.bau.m_blatt / flaeche, 's': p.bau.m_stamm / flaeche, 'w': p.bau.m_wurzel / flaeche, 'HI': p.bau.knospen_masse() / (p.bau.masse() - p.bau.m_wurzel), 'LAI': p.bau.lai()}
 	r.free(); return d
 func naehr() -> void:
 	var laub := {}
@@ -317,5 +317,6 @@ func eichung() -> void:
 			r.free()
 		var soll: float = 116.0 + (ziel - 120.0) * 403.0 / 1680.0
 		pr("Ertrag bei %d µmol" % ziel, absf(g / soll - 1.0) < 0.2, "%.0f g/m², gemessen %.0f. Ernteanteil %.2f, LAI %.1f, Höhe %.2f -> %.2f m" % [g, soll, hi, lai, h0, h])
+		pr("Blütenanteil bei %d µmol" % ziel, absf(hi - remap(ziel, 120.0, 1800.0, 0.560, 0.733)) < 0.07, "%.2f, gemessen %.2f" % [hi, remap(ziel, 120.0, 1800.0, 0.560, 0.733)])
 
 func _m(p: GrowPflanze) -> String: return "Blatt %.1f Stamm %.1f Wurzel %.1f Knospen %.1f Reserve %.1f LAI %.1f Bilanz %.2f Mangel %.2f Saft %.2f Knoten %d" % [p.bau.m_blatt, p.bau.m_stamm, p.bau.m_wurzel, p.bau.knospen_masse(), p.bau.reserve, p.bau.lai(), p.bau.letzte_bilanz, p.mangel, p.saft, p.bau.knoten_zahl()]

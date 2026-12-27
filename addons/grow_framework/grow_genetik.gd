@@ -43,7 +43,7 @@ static func _rng(saat: int) -> RandomNumberGenerator:
 
 
 # Ein neues Genom für eine Sorte. streuung = wie uneinheitlich die Linie ist (0 = stabil).
-static func neu(saat: int, streuung: = 0.06, auto: = false, chemotyp: = "I", mehltaufest: = false) -> Dictionary:
+static func neu(saat: int, streuung: = 0.06, auto: = false, chemotyp: = "I", mehltaufest: = false, duft: = "") -> Dictionary:
 	var r: = _rng(saat * 2654435761 + 12345)
 	var gross: = PackedByteArray()
 	gross.resize(ORTE.size() * 2)
@@ -92,6 +92,8 @@ static func neu(saat: int, streuung: = 0.06, auto: = false, chemotyp: = "I", meh
 		elif m in ["ertrag", "wuchs", "wurzel", "hoehe"]: soll = 1.0 / (1.0 - inzuchtlast(g) * (0.42 if m == "ertrag" else 0.3)) - 1.0
 		for i in QTL_JE * 2: qtl[k - 1 - i] += (soll - summe) / float(QTL_JE * 2)
 	g.qtl = qtl
+	# Ganz am Schluss, damit alle anderen Werte einer Saat bleiben, wie sie waren.
+	g["duft"] = GrowTerpene.neue_allele(r, duft, streuung)
 	return g
 
 
@@ -116,7 +118,14 @@ static func kreuze(mutter: Dictionary, vater: Dictionary, saat: = 0) -> Dictiona
 	for i in LASTEN:
 		last[i * 2] = a.last[i * 2 + r.randi() % 2]
 		last[i * 2 + 1] = b.last[i * 2 + r.randi() % 2]
-	return {"gross": gross, "qtl": qtl, "last": last}
+	# Die Terpensynthasen, je Genort ein Allel von jedem Elternteil.
+	var da: = GrowTerpene.allele(a)
+	var db: = GrowTerpene.allele(b)
+	var duft: = PackedFloat32Array()
+	for i in GrowTerpene.ORTE.size():
+		duft.append(da[i * 2 + r.randi() % 2])
+		duft.append(db[i * 2 + r.randi() % 2])
+	return {"gross": gross, "qtl": qtl, "last": last, "duft": duft}
 
 
 static func pruefe(g) -> Dictionary:
@@ -227,7 +236,7 @@ static func bericht(genom: Dictionary) -> String:
 # --- Speichern ---------------------------------------------------------------
 static func speichern(genom: Dictionary) -> Dictionary:
 	var g: = pruefe(genom)
-	return {"gross": Array(g.gross), "qtl": Array(g.qtl), "last": Array(g.last)}
+	return {"gross": Array(g.gross), "qtl": Array(g.qtl), "last": Array(g.last), "duft": Array(GrowTerpene.allele(g))}
 
 static func laden(d) -> Dictionary:
 	if not d is Dictionary or not d.has("qtl"): return {}
@@ -238,4 +247,8 @@ static func laden(d) -> Dictionary:
 	var l: = PackedByteArray()
 	for x in d.get("last", []): l.append(int(x))
 	if g.size() != ORTE.size() * 2 or q.size() != MERKMALE.size() * QTL_JE * 2 or l.size() != LASTEN * 2: return {}
-	return {"gross": g, "qtl": q, "last": l}
+	var aus: = {"gross": g, "qtl": q, "last": l}
+	var du: = PackedFloat32Array()
+	for x in d.get("duft", []): du.append(float(x))
+	if du.size() == GrowTerpene.ORTE.size() * 2: aus["duft"] = du
+	return aus

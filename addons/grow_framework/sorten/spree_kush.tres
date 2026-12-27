@@ -17,6 +17,7 @@ thc = 18.0
 harz = 1.0
 schimmelfest = 0.5
 auto_bluete = false
+duft = "karyo_limonen"
 blatt = 2
 knospe = 2
 streuung = 0.05

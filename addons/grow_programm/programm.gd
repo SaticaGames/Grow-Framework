@@ -1,0 +1,144 @@
+class_name GrowProgramm
+extends Control
+# Das Grow-Programm: Simulation, Diagnose, Wissen, Rechner, Versuche und Zucht in einem.
+# Alles läuft auf dem Gerät. Keine KI, kein Internet, kein Konto.
+
+const SEITEN := [["pflanze", "Pflanze"], ["diagnose", "Diagnose"], ["wissen", "Wissen"], ["rechner", "Rechner"], ["versuch", "Versuch"], ["zucht", "Zucht"]]
+const DATEI := "user://programm.json"
+var seiten := {}
+var rollen := {}
+var knoepfe := {}
+var jetzt := ""
+var _haupt: BoxContainer
+var _platz: MarginContainer
+
+func _ready() -> void:
+	randomize()
+	GrowStil.setze(ProgBlick.mache_stil())
+	var w := get_window()
+	w.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+	w.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+	var grund := ColorRect.new()
+	grund.color = ProgBlick.GRUND
+	grund.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(grund)
+	_haupt = BoxContainer.new()
+	_haupt.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_haupt.add_theme_constant_override("separation", 0)
+	add_child(_haupt)
+	_platz = MarginContainer.new()
+	_platz.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_platz.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_haupt.add_child(_platz)
+	var leiste := PanelContainer.new()
+	leiste.add_theme_stylebox_override("panel", GrowStil.an().kasten(Color("0b0e0b"), 8, 8))
+	_haupt.add_child(leiste)
+	_gitter = GridContainer.new()
+	_gitter.add_theme_constant_override("h_separation", 4)
+	_gitter.add_theme_constant_override("v_separation", 6)
+	leiste.add_child(_gitter)
+	var neu := {"pflanze": ProgPflanze, "diagnose": ProgDiagnose, "wissen": ProgWissen, "rechner": ProgRechner, "versuch": ProgVersuch, "zucht": ProgZucht}
+	for x in SEITEN:
+		var id: String = x[0]
+		var b := GrowStil.an().knopf(x[1], func(): zeige(id), "still", 60)
+		b.add_theme_font_size_override("font_size", 20)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_gitter.add_child(b)
+		knoepfe[id] = b
+		var s: ProgBlick = neu[id].new()
+		var rand := MarginContainer.new()
+		for k in ["left", "right", "top", "bottom"]: rand.add_theme_constant_override("margin_" + k, 14)
+		rand.add_child(s)
+		var r := GrowStil.an().rolle(rand)
+		r.visible = false
+		r.scroll_deadzone = 1000000      # das Wischen macht _input, auch über Knöpfen
+		_platz.add_child(r)
+		s.baue()
+		seiten[id] = s
+		rollen[id] = r
+	seiten.zucht.behalten.connect(func(e):
+		seiten.pflanze.eigene.append(e)
+		if seiten.pflanze._jetzt == "steuern": seiten.pflanze.zeige("steuern")
+		if _bereit: _sichere())
+	_hole()
+	_bereit = true
+	get_viewport().size_changed.connect(_richte)
+	_richte()
+	zeige("pflanze")
+
+var _bereit := false
+var _gitter: GridContainer
+
+# Hochkant kommt die Leiste nach unten, quer nach links.
+func _richte() -> void:
+	var g := Vector2(get_window().size)
+	var hoch := g.y > g.x * 1.05
+	get_window().content_scale_size = Vector2i(540, 960) if hoch else Vector2i(1180, 720)
+	_haupt.vertical = hoch
+	_gitter.columns = 6 if hoch else 1
+	_haupt.move_child(_haupt.get_child(0) if _haupt.get_child(0) != _platz else _haupt.get_child(1), 1 if hoch else 0)
+
+func zeige(id: String) -> void:
+	if jetzt == id: return
+	if jetzt != "":
+		rollen[jetzt].visible = false
+		seiten[jetzt].zu()
+	jetzt = id
+	rollen[id].visible = true
+	seiten[id].auf()
+	for x in knoepfe: seiten[x]._faerbe(knoepfe[x], x == id, 2)
+
+# --- Wischen wie auf dem Handy ----------------------------------------------------------
+# Auch wenn der Finger auf einem Knopf anfängt. Regler bleiben Regler.
+var _finger := Vector2.INF
+var _wischt := false
+var _schwung := 0.0
+
+func _input(ev: InputEvent) -> void:
+	if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT:
+		if ev.pressed:
+			_schwung = 0.0
+			_wischt = false
+			_finger = Vector2.INF
+			var r: ScrollContainer = rollen.get(jetzt)
+			if r and r.get_global_rect().has_point(ev.position) and ev.position.x < r.get_global_rect().end.x - 14.0 and not _auf_regler(ev.position): _finger = ev.position
+		else:
+			if _wischt: get_viewport().set_input_as_handled()
+			_finger = Vector2.INF
+			_wischt = false
+	elif ev is InputEventMouseMotion and _finger != Vector2.INF:
+		if not _wischt and absf(ev.position.y - _finger.y) > 14.0:
+			# Den Knopf unter dem Finger loslassen, ohne ihn zu drücken.
+			var weg := InputEventMouseButton.new()
+			weg.button_index = MOUSE_BUTTON_LEFT
+			weg.position = Vector2(-5000, -5000)
+			weg.global_position = weg.position
+			var f := _finger
+			get_viewport().push_input(weg, true)
+			_finger = f
+			_wischt = true
+		if _wischt:
+			rollen[jetzt].scroll_vertical -= int(ev.position.y - _finger.y)
+			_schwung = ev.position.y - _finger.y
+			_finger = ev.position
+			get_viewport().set_input_as_handled()
+
+func _process(d: float) -> void:
+	if _finger != Vector2.INF or absf(_schwung) < 0.8: return
+	rollen[jetzt].scroll_vertical -= int(_schwung)
+	_schwung *= pow(0.02, d)
+
+func _auf_regler(o: Vector2) -> bool:
+	for s in rollen[jetzt].find_children("*", "HSlider", true, false):
+		if s.is_visible_in_tree() and s.get_global_rect().has_point(o): return true
+	return false
+
+func _sichere() -> void:
+	var f := FileAccess.open(DATEI, FileAccess.WRITE)
+	if f: f.store_string(JSON.stringify({"zucht": seiten.zucht.sichern()}))
+
+func _hole() -> void:
+	if not FileAccess.file_exists(DATEI): return
+	var d = JSON.parse_string(FileAccess.get_file_as_string(DATEI))
+	if d is Dictionary and d.get("zucht") is Array: seiten.zucht.holen(d.zucht)

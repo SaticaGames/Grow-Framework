@@ -17,6 +17,7 @@ thc = 20.0
 harz = 1.3
 schimmelfest = 0.45
 auto_bluete = false
+duft = "myrcen_pinen"
 blatt = 1
 knospe = 1
 streuung = 0.05

@@ -50,16 +50,17 @@ Kalender normal weiter, dafür Kalenderzeit nehmen.
 Geeicht ist der Kern an einem echten Versuch (Rodriguez-Morrison u.a. 2021), der in
 `test/jagd.gd` nachgebaut ist: Stecklinge, 0,09 m² je Pflanze, 81 Tage Blüte.
 
-| Licht | gemessen (Gerade) | Modell |
-|---|---|---|
-| 120 µmol | 116 g/m² | 94 g/m² |
-| 300 µmol | 159 g/m² | 138 g/m² |
-| 600 µmol | 231 g/m² | 190 g/m² |
-| 900 µmol | 303 g/m² | 258 g/m² |
-| 1200 µmol | 375 g/m² | 327 g/m² |
-| 1500 µmol | 447 g/m² | 401 g/m² |
-| 1800 µmol | 519 g/m² | 471 g/m² |
+| Licht | Ertrag gemessen | Modell | Blütenanteil gemessen | Modell |
+|---|---|---|---|---|
+| 120 µmol | 116 g/m² | 115 g/m² | 56 % | 51 % |
+| 300 µmol | 159 g/m² | 171 g/m² | 58 % | 58 % |
+| 600 µmol | 231 g/m² | 228 g/m² | 61 % | 62 % |
+| 900 µmol | 303 g/m² | 312 g/m² | 64 % | 67 % |
+| 1200 µmol | 375 g/m² | 410 g/m² | 67 % | 70 % |
+| 1500 µmol | 447 g/m² | 466 g/m² | 70 % | 71 % |
+| 1800 µmol | 519 g/m² | 519 g/m² | 73 % | 72 % |
 
+- Zwischen den Endwerten ist der gemessene Blütenanteil als Gerade gerechnet.
 - Die Modellwerte stammen von anderen Pflanzen als denen, an denen geeicht wurde. An den
   Eichpflanzen selbst liegt der Fehler im Mittel bei 3 %.
 - Seit 3.6 hängt der Verlust im dichten Bestand am Licht. Vorher kamen bei 120 µmol nur 39 g/m²
@@ -79,14 +80,12 @@ beide in Frage. Im Framework ist es ein Wert der Sorte: `sorte.bestand`.
 
 | Studie | `bestand` | gemessen | Modell |
 |---|---|---|---|
-| Llewellyn 2022, 600 / 800 / 1000 µmol | 2,05 | rund 276 / 372 / 447 g/m² | 290 / 360 / 432 g/m² |
-| Hershkowitz 2025, 923 µmol | 2,35 | 640 g/m² | 640 g/m² |
+| Llewellyn 2022, 600 / 800 / 1000 µmol | 2,05 | rund 276 / 372 / 447 g/m² | 300 / 363 / 432 g/m² |
+| Hershkowitz 2025, 923 µmol | 2,35 | 640 g/m² | 595 g/m² |
 
 - An diesen Studien wurde nur `bestand` eingestellt, sonst nichts. Der Verlauf über das Licht
   ergibt sich.
 - Die g/m² von Llewellyn sind aus Gramm je Pflanze und rund 10 Pflanzen je m² gerechnet.
-- Offen: Der Ernteanteil ist zu niedrig (Modell 0,34 bis 0,39, gemessen 0,58 bis 0,61). Die
-  Modellpflanze steckt zu viel in Blatt und Stiel.
 - Offen: Erde, Coco und Tank bringen im Modell bei guter Pflege gleich viel.
 - Voreingestellt ist 1, damit bestehende Spiele gleich bleiben.
 
@@ -101,6 +100,36 @@ Quellen: Hershkowitz, Westmoreland, Bugbee 2025 (Frontiers in Plant Science 16:1
 zitiert Baas & Wijnen 2023. Vorher verbrannte die Pflanze schon ab EC 3,2. Beide Versuche liefen
 ohne Erde. In Erde ist der Wert `[unsicher]`. Wer es im Spiel strenger will:
 `GrowPflanze.bonus["salz"] = 1.5`.
+
+## Terpene
+
+| | gemessen | Modell |
+|---|---|---|
+| Gesamt in getrockneter Blüte | 0,6 bis 3,3 % | im Schnitt 1,4 % |
+| Myrcen nach einer Woche Trocknen | −55 % | −41 % |
+| Alles nach einer Woche Trocknen | −31 % | −38 % |
+| Caryophyllen und Humulen hängen zusammen | 0,88 | 1,00 (dasselbe Enzym) |
+| Alpha- und Beta-Pinen | 0,78 | 0,9 |
+
+Angenommen: Verlauf über die Blüte, Duftrichtung der eingebauten Sorten, Verlust durch Wärme.
+
+## Schädlinge
+
+Wachstum je Tag, im Modell ausgerechnet aus Entwicklungszeit, Eiern und Lebensdauer:
+
+| | 20 °C | 25 °C | 30 °C | geprüft gegen |
+|---|---|---|---|---|
+| Spinnmilbe | 0,13 | 0,21 | 0,33 | Entwicklung 16,6 und 7,3 Tage |
+| Hanfblattlaus | 0,28 | 0,41 | bricht ein | 7,5 Junge je Tag bei 25 °C |
+| Trauermücke | 0,10 | 0,14 | 0,09 | r 0,10 bis 0,12 und 0,11 bis 0,14 |
+
+Gallmilbe, Thrips und Weiße Fliege beruhen auf Spannen aus Beratungsblättern, Wurzelläuse sind
+geschätzt. Wie viele Tiere auf eine Pflanze passen und wie gut Nützlinge suchen, ist angenommen.
+
+Quellen: Laing 1968 über mrec.ifas.ufl.edu (Spinnmilbe), Durak u.a. 2021 PMC8150316, Li u.a. 2015
+PubMed 26470112, JSTAGE jjaez 63/2 (Trauermücken), Purdue E-275 und E-110, University of Kentucky
+ENTFACT-162, Rodriguez-Morrison u.a. 2021 PMC8144505, Smith u.a. 2022 PMC9119530, Eyal u.a. 2023
+PMC10249740, Ross & ElSohly 1996.
 
 ## Nährstoffe
 

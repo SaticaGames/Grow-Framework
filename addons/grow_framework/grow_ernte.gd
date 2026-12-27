@@ -28,6 +28,11 @@ var _rechnet:= false
 @export var cbd: = 0.0
 @export var rueckstand: = 0.0
 @export var reife: = 1.0
+# Terpene beim Schnitt, mg je g. Was jetzt noch da ist, sagt terpene().
+@export var terpene_frisch: = {}
+# Woraus die Pflanze beim Schnitt bestand, siehe GrowPflanze.massen().
+@export var massen: = {}
+func terpene() -> Dictionary: return GrowTerpene.danach(terpene_frisch, monoterpene)
 var genom: = {}
 var vater_genom: = {}
 
@@ -199,7 +204,7 @@ func abwiegen(menge: float) -> Dictionary:
     if menge <= 0.0 or menge > gramm + 0.001 or not ist_trocken(): return {}
     gramm = maxf(0.0, gramm - menge)
     getrimmt = minf(getrimmt, gramm)
-    return {"sorte": sorte, "gramm": menge, "qualitaet": qualitaet, "art": "gras", "thc": thc_jetzt(), "cbd": cbd, "aroma": aroma, "rueckstand": rueckstand, "monoterpene": monoterpene}
+    return {"sorte": sorte, "gramm": menge, "qualitaet": qualitaet, "art": "gras", "thc": thc_jetzt(), "cbd": cbd, "aroma": aroma, "rueckstand": rueckstand, "monoterpene": monoterpene, "terpene": terpene()}
 
 func samen_raus() -> Dictionary:
     if samen_zahl <= 0: return {}
@@ -238,7 +243,7 @@ func wasche(menge: float, gefroren: = true, kalt: = 1.0, gaenge: = 3, ruehren: =
 
 func speichern() -> Dictionary:
     var d:= {"sorte": sorte.speichern(), "vater": vater.speichern() if vater else null, "pheno": pheno.duplicate()}
-    for f in ["gramm", "qualitaet", "getrimmt", "trocknung", "trockenzeit", "im_glas", "seit_lueften", "samen", "samen_zahl", "verschnitt", "gefroren", "thc", "cbn", "aroma", "samen_weiblich", "cbd", "rueckstand", "reife", "trockenmasse", "wasser_anteil", "am_zweig", "gefriertrocknung", "monoterpene", "gruen", "glas", "_nass_seit"]: d[f] = get(f)
+    for f in ["gramm", "qualitaet", "getrimmt", "trocknung", "trockenzeit", "im_glas", "seit_lueften", "samen", "samen_zahl", "verschnitt", "gefroren", "thc", "cbn", "aroma", "samen_weiblich", "cbd", "rueckstand", "reife", "trockenmasse", "wasser_anteil", "am_zweig", "gefriertrocknung", "monoterpene", "gruen", "glas", "_nass_seit", "terpene_frisch", "massen"]: d[f] = get(f)
     d["genom"] = GrowGenetik.speichern(genom) if not genom.is_empty() else null
     d["vater_genom"] = GrowGenetik.speichern(vater_genom) if not vater_genom.is_empty() else null
     return d

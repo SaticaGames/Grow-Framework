@@ -1,7 +1,7 @@
 config_version=5
 [application]
 config/name="Grow Framework"
-run/main_scene="res://filme/licht.tscn"
+run/main_scene="res://programm.tscn"
 config/features=PackedStringArray("4.3")
 [autoload]
 GrowZeit="*res://addons/grow_framework/grow_zeit.gd"

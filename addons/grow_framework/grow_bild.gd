@@ -232,7 +232,7 @@ static var ruhig:= false
 
 # Zeichen am Blatt -> eigene Textur. Über die Farbe allein ginge es nicht: Vertexfarben
 # werden bei 1,0 abgeschnitten, ein grünes Blatt wird so nie gelb.
-const MANGELBILD:= {"n": "_n", "s": "_n", "p": "_p", "k": "_k", "mg": "_mg", "ca": "_ca", "fe": "_fe", "hitze": "_k", "licht": "_fe", "wind": "_ca"}
+const MANGELBILD:= {"n": "_n", "s": "_n", "p": "_p", "k": "_k", "mg": "_mg", "ca": "_ca", "fe": "_fe", "hitze": "_k", "licht": "_fe", "wind": "_ca", "frass": "_frass"}
 
 static func botanisch(p: GrowPflanze) -> Node3D:
     var a: GrowAufbau = p.bau

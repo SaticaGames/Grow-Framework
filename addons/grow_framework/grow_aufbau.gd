@@ -35,10 +35,16 @@ const BAU_WIRKUNG:= 0.70   # was beim Bauen vom Zucker als Gewebe übrig bleibt
 # satt und fast alles kommt an. Ab etwa 500 µmol sind die oberen Blätter satt und verschwenden.
 # Die Form ist angepasst, nicht gemessen.
 const EICHUNG_FREI:= 0.95
-const DICHT_GRUND:= 0.277
-const DICHT_DUNKEL:= 0.758
-const DICHT_ABFALL:= 143.7   # µmol
-const DICHT_HELL:= 0.047     # je 1000 µmol
+const DICHT_GRUND:= 0.207
+const DICHT_DUNKEL:= 0.77
+const DICHT_ABFALL:= 175.0   # µmol
+const DICHT_HELL:= 0.075     # je 1000 µmol
+# Wie viel in Holz und Laub geht und wie schnell altes Laub abgebaut wird, wenn sie blüht.
+# Geeicht am Ernteanteil derselben Studie: 56 % Blüte bei 120 µmol, 73 % bei 1800 µmol.
+const HOLZ:= 0.72
+const STRECK_LAUB:= 0.145
+const ALTERN:= 0.045
+const RUECK:= 0.45          # so viel vom Blatt holt sie zurück, der Rest fällt als Laub ab
 const KNOSPE_WIRKUNG:= 0.80 # Knospen kosten mehr: Harz und Öl sind teuer
 const ERHALT_BLATT:= 0.009
 const ERHALT_STAMM:= 0.006
@@ -47,7 +53,7 @@ const ERHALT_KNOSPE:= 0.007
 const KNOTEN_WAERME:= 42.0 # Grad-Tage über 6 Grad je neuem Knoten
 const STOFFE:= ["n", "p", "k", "ca", "mg", "s", "fe"]
 const BEWEGLICH:= [true, true, true, false, true, false, false]
-const ZEICHEN:= ["", "n", "p", "k", "mg", "ca", "fe", "s", "hitze", "licht", "wind"]
+const ZEICHEN:= ["", "n", "p", "k", "mg", "ca", "fe", "s", "hitze", "licht", "wind", "frass"]
 const ZEICHEN_NR:= [1, 2, 3, 5, 4, 7, 6]   # Stoff -> Nummer in ZEICHEN
 
 # --- Triebe ---
@@ -94,6 +100,7 @@ var tag_bilanz:= 0.0
 var letzte_bilanz:= 0.0
 var schritt_bilanz:= 0.0
 var laub_hoch:= 0.0
+var laub_abgefallen:= 0.0  # g, was in der Blüte schon als welkes Laub gefallen ist
 var zuwachs:= 0.0           # was dieser Schritt wirklich an Gewebe gebaut hat, g
 var bluete_an:= false
 var stretch:= 0.0
@@ -361,6 +368,26 @@ func _blaetter(tage: float, hell: bool, oben: float, fk: float, ft: float) -> fl
 		else: summe -= rd * b
 	return summe
 
+# In der Blüte räumt sie altes, beschattetes Laub leer und steckt es in die Blüten.
+# Die ganz hellen Blätter oben behält sie bis zum Schluss.
+func _laub_abbauen(tage: float, hell: float) -> void:
+	var sl:= sla_ist()
+	var eile:= ALTERN * tage * clampf((reife_uhr - 0.25) / 0.35, 0.0, 1.0)
+	var g:= 0.0
+	for i in k_blatt.size():
+		if k_blatt[i] <= 0.0 or k_alter[i] < 24.0: continue
+		var weg: float = k_blatt[i] * clampf(eile * (1.15 - clampf(k_lichtm[i] / hell, 0.0, 1.0)), 0.0, 0.5)
+		k_blatt[i] -= weg
+		g += weg / sl
+		if k_blatt[i] < 0.0004:
+			g += k_blatt[i] / sl
+			k_blatt[i] = 0.0
+			k_leben[i] = 0
+			k_zeichen[i] = 0
+	m_blatt = maxf(0.0, m_blatt - g)
+	reserve += g * RUECK
+	laub_abgefallen += g * (1.0 - RUECK)
+
 # Reicht der Zucker nicht, fallen die dunkelsten Blätter. Nie das ganze Laub.
 func _hunger() -> void:
 	var sl:= sla_ist()
@@ -396,14 +423,14 @@ func _verbauen(g: float, tage: float, raum: float, weiblich: bool) -> void:
 	var a_k:= 0.0
 	if bluete_an:
 		if stretch > 0.25:
-			a_b = 0.24; a_w = 0.10; a_k = 0.42
+			a_b = STRECK_LAUB; a_w = 0.10; a_k = 0.42
 		elif reife_uhr < 0.55:
 			a_b = 0.09; a_w = 0.06; a_k = 0.76
 		else:
 			a_b = 0.02; a_w = 0.04; a_k = 0.89
 	# Wurzel und Spross halten sich die Waage. Im vollen Topf ist kein Platz mehr.
 	a_w *= clampf(0.2 * (m_blatt + m_stamm) / maxf(m_wurzel, 0.0005), 0.35, 2.4) * raum
-	var a_s:= 0.28 if not bluete_an else (0.24 if stretch > 0.25 else (0.09 if reife_uhr < 0.55 else 0.05))
+	var a_s:= HOLZ * (0.28 if not bluete_an else (0.24 if stretch > 0.25 else (0.09 if reife_uhr < 0.55 else 0.05)))
 	var teil:= g / (a_b + a_w + a_k + a_s)
 	m_wurzel += teil * a_w
 	m_stamm += teil * a_s
@@ -445,7 +472,7 @@ func _knoten_bilden(tage: float, temp: float, oben: float, satt: float, u: Dicti
 	# Sonst bliebe eine alte Mutterpflanze irgendwann einfach stehen.
 	if ok <= 0.01 or _lebend >= int(u.get("max_knoten", 120)) or k_leben.size() > 700: return
 	var licht:= oben if oben > 0.0 else (k_lichtm[_reihe[0]] if _reihe.size() > 0 else 0.0)
-	var eng:= clampf(1.55 - clampf(licht / 700.0, 0.0, 1.0) * 0.75, 0.55, 1.9) * (1.0 + stretch * 0.9)
+	var eng:= clampf(1.55 - clampf(licht / 700.0, 0.0, 1.0) * 0.75, 0.55, 1.9) * (1.0 + stretch * 0.55)
 	for t in t_leben.size():
 		if t_leben[t] == 0 or t_spitze[t] == 0 or t_nr[t] >= int((28.0 if t_knoten[t] < 0 else 16.0) * (1.0 + minf(flaeche, 2.0) * 0.45) + (0.0 if bluete_an else maxf(0.0, k_alter[0] - 60.0) * 0.12)): continue
 		t_waerme[t] += maxf(temp - 6.0, 0.0) * tage * ok * clampf(t_kraft[t], 0.15, 1.2)
@@ -468,6 +495,7 @@ func _taeglich(tage: float, u: Dictionary) -> void:
 		if t_knoten[t] >= 0 and t_spitze[0] == 1: herr = 0.72 + 0.28 * t_winkel[0]
 		t_kraft[t] = lerpf(t_kraft[t], (0.25 + 0.8 * sqrt(l)) * herr, clampf(tage * 0.4, 0.0, 1.0))
 	_zeichen_setzen(tage)
+	if bluete_an and reife_uhr > 0.25: _laub_abbauen(tage, hell)
 	_knospen_ordnen(hell, float(u.get("weiblich", 1.0)) > 0.5)
 	_seitentriebe(tage, u)
 
@@ -551,7 +579,7 @@ func bluete_beginnen() -> void:
 	stretch = 1.0
 	reife_uhr = 0.0
 	# Der Stretch: junge Stücke werden noch einmal deutlich länger.
-	for i in k_isoll.size(): if k_alter[i] < 16.0: k_isoll[i] = minf(k_isoll[i] * 1.5, 0.22)
+	for i in k_isoll.size(): if k_alter[i] < 16.0: k_isoll[i] = minf(k_isoll[i] * 1.3, 0.2)
 
 # Zu lange wieder hell: sie geht zurück ins Wachstum.
 func bluete_beenden() -> void:
@@ -658,7 +686,7 @@ func schaden(art: String, staerke: float, oben:= true) -> void:
 const GANZ:= ["t_knoten", "t_nr", "k_trieb", "k_nr", "k_vor", "k_zeichen"]
 const BYTE:= ["t_leben", "t_spitze", "t_fest", "k_leben", "k_pollen"]
 const KOMMA:= ["t_winkel", "t_azimut", "t_waerme", "t_kraft", "k_intern", "k_isoll", "k_alter", "k_blatt", "k_soll", "k_n", "k_mangel", "k_licht", "k_lichtm", "k_schaden", "k_knospe", "k_reife", "_sink"]
-const ZAHLEN:= ["_sla", "_tag_uhr", "_sink_summe", "m_wurzel", "m_stamm", "m_blatt", "reserve", "flaeche", "hoehe", "ausladung", "saat_vorrat", "bluete_an", "stretch", "reife_uhr", "laub_hoch", "letzte_bilanz", "tag_bilanz", "saat", "wuchs_sorte", "hoehe_sorte", "ertrag_sorte", "bestand_sorte"]
+const ZAHLEN:= ["laub_abgefallen", "_sla", "_tag_uhr", "_sink_summe", "m_wurzel", "m_stamm", "m_blatt", "reserve", "flaeche", "hoehe", "ausladung", "saat_vorrat", "bluete_an", "stretch", "reife_uhr", "laub_hoch", "letzte_bilanz", "tag_bilanz", "saat", "wuchs_sorte", "hoehe_sorte", "ertrag_sorte", "bestand_sorte"]
 
 func speichern() -> Dictionary:
 	var d:= {"vorrat": vorrat.duplicate(), "rng": str(_rng.state)}
