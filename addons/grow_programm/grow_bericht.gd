@@ -66,9 +66,18 @@ static func wuerfle(saat: int, wunsch := {}) -> Dictionary:
 # Ausgesuchte Nummern, bei denen man den Fehler sieht und er etwas kostet (test/bericht_themen.gd).
 # Falscher pH und Trauermücken fehlen: Im Modell kosten sie so wenig, dass es nichts zu zeigen gibt.
 const THEMEN := {"zuviel_wasser": [8, 22, 23, 5], "durst": [17, 2, 9, 23, 15], "zuviel_duenger": [1, 9, 4, 7], "zuwenig_duenger": [22, 21, 2, 1], "hitze": [22, 3, 24, 17, 15],
-	"dunkel": [1, 15, 23, 16, 22], "feucht": [1, 16, 17, 22], "spinnmilben": [12, 15, 23, 17], "blattlaeuse": [1, 20, 16, 17, 22], "thripse": [4, 17, 3, 15], "mehltau": [5, 1, 16, 12]}
+	"dunkel": [1, 15, 23, 16, 22], "feucht": [1, 16, 17, 22], "spinnmilben": [12, 15, 23, 17], "blattlaeuse": [1, 20, 16, 17, 22], "thripse": [4, 17, 3, 15], "mehltau": [5, 1, 16, 12], "lst": [6, 4, 2, 7, 1], "scrog": [6, 7, 2, 4, 1]}
+# Themen, bei denen nichts schiefgeht: Hier geht es um die Technik.
+const TECHNIK := ["lst", "scrog"]
+const EHRLICH := "Einen sauberen Versuch, ob LST oder ein Netz mehr Ertrag bringt, haben wir nicht gefunden. Das Modell rechnet nur, was Licht, Blätter und Platz hergeben."
 # Ein Bericht zu einem bestimmten Fehler, für Reels. Genau ein Fehler, spät genug bemerkt, dass man ihn sieht.
 static func thema(id: String, nr: int) -> Dictionary:
+	if id in TECHNIK:
+		var q := RandomNumberGenerator.new()
+		q.seed = hash([nr, id, "technik"])
+		var netz := id == "scrog"
+		return wuerfle(nr, {"stufe": 3, "form": id, "fehler": [], "auto": false, "toppen": netz, "kein_mehltau": true, "pflanzen": 1, "zelt": "80 x 80" if netz else "60 x 60", "m2": 0.64 if netz else 0.36,
+			"flaeche": 0.64 if netz else 0.36, "substrat": "erde", "topf": 20.0 if netz else 11.0, "veg_tage": 34, "watt": 200 if netz else 120, "ppfd": 640.0, "feuchte_bluete": 46.0, "temp": 25.0, "ernte_bei": q.randf_range(0.98, 1.03), "binden_ab": 9.0})
 	var r := RandomNumberGenerator.new()
 	r.seed = hash([nr, id, "thema"])
 	var frueh: bool = id in ["zuwenig_duenger", "zuviel_wasser", "dunkel"]
@@ -120,6 +129,7 @@ func _woche(l: GrowLauf) -> void:
 	if was == "": for x in neu: if x.begins_with("an:"): was = x
 	if was == "" and "toppen" in neu: was = "toppen"
 	if was == "" and "binden" in neu: was = "binden"
+	if was in ["", "toppen"]: for x in neu: if x in ["lst", "lst2", "netz", "netz2", "netz_voll"]: was = x
 	if was == "":
 		if w == 1: was = "start"
 		elif w == 2: was = "keim"
@@ -139,7 +149,7 @@ func _schluss(l: GrowLauf) -> void:
 	var g := l.gramm()
 	var ref := float(GrowDaten.ertrag("de_lampe").mitte)
 	ende = {"wie": l.wie, "tage": int(l.tag), "bluete": l.bluetetag(), "gramm": g, "frisch": l.gramm_frisch(), "gesamt": g * int(plan.pflanzen), "g_watt": g * int(plan.pflanzen) / maxf(1.0, plan.watt), "g_m2": g / maxf(0.01, plan.flaeche),
-		"hoehe": roundi(l.hoehe() * 100.0), "schimmel": l.pflanze.schimmel, "thc": l.pflanze.thc_jetzt(), "liter": l.liter, "fehler": l.plan.fehler,
+		"hoehe": roundi(l.hoehe() * 100.0), "schimmel": l.pflanze.schimmel, "thc": l.pflanze.thc_jetzt(), "liter": l.liter, "fehler": l.plan.fehler, "umgestellt": l.umgestellt,
 		"was": "tot" if l.wie == "tot" else ("ernte_viel" if g > ref * 1.6 else ("ernte_mittel" if g > ref * 0.65 else "ernte_wenig"))}
 	ende["satz"] = GrowFigur.TOT.get(hauptfehler().get("id", ""), "Der Schaden war zu groß, sie konnte sich nicht mehr erholen.") if l.wie == "tot" else "Frisch gewogen %d g. Beim Trocknen gehen gut drei Viertel als Wasser weg." % roundi(ende.frisch)
 
@@ -163,6 +173,18 @@ static func ohne(p: Dictionary, id: String) -> Dictionary:
 	if id == "mehltau": q["kein_mehltau"] = true
 	if id == "feucht": q["feuchte_bluete"] = minf(float(p.get("feuchte_bluete", 50.0)), 46.0)
 	return q
+
+# Womit man diesen Grow vergleicht: ohne den größten Fehler, oder ohne die Technik, um die es geht.
+# Leer, wenn es nichts zu vergleichen gibt.
+func gegenprobe() -> Dictionary:
+	if plan.get("form", "") != "":
+		var q := plan.duplicate(true)
+		q.erase("form")
+		q["toppen"] = false
+		q["veg_tage"] = maxi(int(ende.get("umgestellt", plan.veg_tage)), 1)      # gleich viele Tage, damit es gerecht ist
+		return q
+	var hf := hauptfehler()
+	return {} if hf.is_empty() else ohne(plan, hf.id)
 
 # In einem Rutsch, ohne Bilder. Für Tests und den Vergleich mit den Studien.
 static func rechne(wo: Node, p: Dictionary) -> GrowBericht:

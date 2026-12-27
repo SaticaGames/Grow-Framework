@@ -163,23 +163,48 @@ static func _knolle(m: Material, p: Vector3, rr: float, r: RandomNumberGenerator
             var t: int = (s + 1) % 6
             _quad(m, pkt[i][s], pkt[i][t], pkt[i + 1][t], pkt[i + 1][s], Vector2(u0 + s * breit, v0 - ringe[i + 1][0] * rr / 0.11), Vector2(u0 + (s + 1) * breit, v0 - ringe[i][0] * rr / 0.11), f)
 
+# Sammelt die Vierecke eines Materials. Von Hand gefüllte Felder statt SurfaceTool: Eine Pflanze
+# im Netz hat zehntausende davon, so malt sie gut anderthalbmal so schnell.
+class Haufen:
+    var v:= PackedVector3Array()
+    var n:= PackedVector3Array()
+    var u:= PackedVector2Array()
+    var c:= PackedColorArray()
+    var x:= PackedInt32Array()
+    var k:= 0
+    var platz:= 0
+    func viereck(a: Vector3, b: Vector3, c1: Vector3, d: Vector3, nn: Vector3, u0: Vector2, u1: Vector2, f: Color) -> void :
+        var i:= k
+        if i + 4 > platz:
+            platz = maxi(256, platz * 2)
+            v.resize(platz)
+            n.resize(platz)
+            u.resize(platz)
+            c.resize(platz)
+            x.resize(platz / 4 * 6)
+        v[i] = a; v[i + 1] = b; v[i + 2] = c1; v[i + 3] = d
+        n[i] = nn; n[i + 1] = nn; n[i + 2] = nn; n[i + 3] = nn
+        u[i] = Vector2(u0.x, u1.y); u[i + 1] = u1; u[i + 2] = Vector2(u1.x, u0.y); u[i + 3] = u0
+        c[i] = f; c[i + 1] = f; c[i + 2] = f; c[i + 3] = f
+        var j:= i / 4 * 6
+        x[j] = i; x[j + 1] = i + 3; x[j + 2] = i + 2; x[j + 3] = i; x[j + 4] = i + 2; x[j + 5] = i + 1
+        k = i + 4
+    func gib(mesh: ArrayMesh) -> void :
+        if k == 0: return
+        v.resize(k); n.resize(k); u.resize(k); c.resize(k); x.resize(k / 4 * 6)
+        var l:= []
+        l.resize(Mesh.ARRAY_MAX)
+        l[Mesh.ARRAY_VERTEX] = v; l[Mesh.ARRAY_NORMAL] = n; l[Mesh.ARRAY_TEX_UV] = u; l[Mesh.ARRAY_COLOR] = c; l[Mesh.ARRAY_INDEX] = x
+        mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, l)
+
 static func _quad(m: Material, a: Vector3, b: Vector3, c: Vector3, d: Vector3, u0:= Vector2.ZERO, u1:= Vector2.ONE, f:= Color.WHITE, hoch:= false) -> void :
-    if not _st.has(m):
-        _st[m] = SurfaceTool.new()
-        _st[m].begin(Mesh.PRIMITIVE_TRIANGLES)
-    var s: SurfaceTool = _st[m]
+    if not _st.has(m): _st[m] = Haufen.new()
     var n:= (b - a).cross(d - a)
     if n.length() < 1e-12: n = (c - b).cross(d - b)
     n = n.normalized()
     if hoch and n.y < 0: n = - n
-    var uv:= [Vector2(u0.x, u1.y), u1, Vector2(u1.x, u0.y), u0]
-    var v:= [a, b, c, d]
     f.a = 1.0
-    for i in [0, 3, 2, 0, 2, 1]:
-        s.set_normal(n)
-        s.set_uv(uv[i])
-        s.set_color(f)
-        s.add_vertex(v[i])
+    _st[m].viereck(a, b, c, d, n, u0, u1, f)
 
 static func _rund(m: Material, p: Vector3, ringe: Array, seiten:= 6) -> void :
     for i in ringe.size() - 1:
@@ -203,10 +228,33 @@ static func _rohr(m: Material, a: Vector3, b: Vector3, r: float, seiten:= 4) -> 
         var d1:= (x * sin(w1) + z * cos(w1)) * r
         _quad(m, a + d0, a + d1, b + d1, b + d0)
 
+# Ein Stück Trieb als Bogen: Anfang, Ende, die Richtungen dort und die Dicken.
+static func _bogen(m: Material, a: Vector3, b: Vector3, ta: Vector3, tb: Vector3, ra: float, rb: float, seiten:= 5) -> void :
+    var lang:= a.distance_to(b)
+    if lang < 0.0005: return
+    var n:= clampi(int(ceil(rad_to_deg(ta.angle_to(tb)) / 9.0)) + 1, 1, 2 if sparsam else 6)
+    var ringe:= []
+    var x:= ta.cross(Vector3.FORWARD if absf(ta.z) < 0.9 else Vector3.RIGHT).normalized()
+    for k in n + 1:
+        var t:= float(k) / n
+        var t2:= t * t
+        var t3:= t2 * t
+        var p:= a * (2 * t3 - 3 * t2 + 1) + ta * lang * (t3 - 2 * t2 + t) + b * (-2 * t3 + 3 * t2) + tb * lang * (t3 - t2)
+        var y:= (a * (6 * t2 - 6 * t) + ta * lang * (3 * t2 - 4 * t + 1) + b * (-6 * t2 + 6 * t) + tb * lang * (3 * t2 - 2 * t)).normalized()
+        x = (x - y * x.dot(y)).normalized()
+        var z:= x.cross(y)
+        var ring:= []
+        for s in seiten: ring.append(p + (x * sin(TAU * s / seiten) + z * cos(TAU * s / seiten)) * lerpf(ra, rb, t))
+        ringe.append(ring)
+    for k in n: for s in seiten:
+        var s1:= (s + 1) % seiten
+        _quad(m, ringe[k][s], ringe[k][s1], ringe[k + 1][s1], ringe[k + 1][s])
+
 static func _fertig(ziel: Node3D) -> Node3D:
     var mesh:= ArrayMesh.new()
     for m in _st:
-        _st[m].commit(mesh)
+        if _st[m].k == 0: continue
+        _st[m].gib(mesh)
         mesh.surface_set_material(mesh.get_surface_count() - 1, m)
     var mi:= MeshInstance3D.new()
     mi.mesh = mesh
@@ -229,10 +277,14 @@ static var fein:= false
 # Für Filme: Jedes Organ würfelt mit eigener Saat. Sonst springen beim Wachsen alle Blätter,
 # sobald irgendwo eines dazukommt.
 static var ruhig:= false
+# Nur Stamm, Triebe, Schnüre und Netz: So sieht man, wie sie gebaut ist.
+static var nur_holz:= false
 
 # Zeichen am Blatt -> eigene Textur. Über die Farbe allein ginge es nicht: Vertexfarben
 # werden bei 1,0 abgeschnitten, ein grünes Blatt wird so nie gelb.
 const MANGELBILD:= {"n": "_n", "s": "_n", "p": "_p", "k": "_k", "mg": "_mg", "ca": "_ca", "fe": "_fe", "hitze": "_k", "licht": "_fe", "wind": "_ca", "frass": "_frass"}
+
+static var _genau:= 1.0
 
 static func botanisch(p: GrowPflanze) -> Node3D:
     var a: GrowAufbau = p.bau
@@ -266,14 +318,35 @@ static func botanisch(p: GrowPflanze) -> Node3D:
             var ri:= Vector3(cos(a.t_azimut[0] + s), 0.18, sin(a.t_azimut[0] + s)).normalized()
             _blatt(_m("", Color(0.42, 0.62, 0.26)), q, ri, 0.017, 0.006, 0.0, Color.WHITE)
 
-    # Stamm und Zweige. Unten dick, zur Spitze dünner, Seitentriebe dünner als der Stamm.
+    # Stamm und Zweige. Wie dick ein Stück ist, sagt, was darüber hängt: Der Querschnitt trägt
+    # und versorgt alles, was von ihm abgeht (Rohrmodell, Shinozaki u.a. 1964).
     var stammdicke: float = clampf(0.0035 + 0.0042 * sqrt(a.m_stamm * 0.35), 0.0018, 0.02)
+    var last:= PackedFloat32Array()
+    last.resize(n)
+    for i in range(n - 1, -1, -1):
+        if a.t_leben[a.k_trieb[i]] == 0: continue
+        last[i] += 1.0
+        if a.k_vor[i] >= 0: last[a.k_vor[i]] += last[i]
+    var alles: float = maxf(last[0], 1.0) if n > 0 else 1.0
+    # Die Richtung am Knoten ist die Mitte zwischen dem Stück darunter und dem darüber.
+    var tangente:= PackedVector3Array()
+    tangente.resize(n)
+    for i in n: tangente[i] = a.k_ri[i]
+    for i in n:
+        var v: int = a.k_vor[i]
+        if v >= 0 and a.k_trieb[v] == a.k_trieb[i]: tangente[v] = (a.k_ri[v] + a.k_ri[i]).normalized() if a.k_ri[v].dot(a.k_ri[i]) > -0.95 else a.k_ri[v]
     for i in n:
         var t: int = a.k_trieb[i]
         if a.t_leben[t] == 0: continue
-        var von: Vector3 = o + (a._orte[a.k_vor[i]] if a.k_vor[i] >= 0 else Vector3.ZERO)
-        var d: float = stammdicke * (1.0 if a.t_knoten[t] < 0 else 0.55) * lerpf(1.0, 0.35, float(a.k_nr[i]) / maxf(a.t_nr[t], 1))
-        _rohr(holz, von, o + a._orte[i], maxf(d, 0.0013), 4)
+        var v: int = a.k_vor[i]
+        var hier: float = maxf(stammdicke * lerpf(0.25, 1.0, pow(last[i] / alles, 0.5)), 0.0013)
+        var eigen_unten:= v >= 0 and a.k_trieb[v] == t
+        var unten: float = maxf(stammdicke * lerpf(0.25, 1.0, pow((last[v] if eigen_unten else last[i] + 0.5) / alles, 0.5)), 0.0013) if v >= 0 else hier * 1.12
+        # Ein Seitentrieb kommt schräg aus der Achsel und dreht dann in seine Richtung.
+        var ta: Vector3 = tangente[v] if eigen_unten else (Vector3.UP if v < 0 else (a.k_ri[i] + a.k_ri[v] * 0.25).normalized())
+        _bogen(holz, o + (a._orte[v] if v >= 0 else Vector3.ZERO), o + a._orte[i], ta, tangente[i], unten, hier, 4 if sparsam else 6)
+    _schnuere(a, o, y0)
+    if nur_holz or p.nur_holz: return _fertig(ziel)
 
     # Blätter: jedes an seinem Knoten, mit seiner Fingerzahl, Größe und seinem Mangelbild.
     for i in n:
@@ -299,7 +372,7 @@ static func botanisch(p: GrowPflanze) -> Node3D:
         var az: float = a.t_azimut[t] + float(nr) * (PI * 0.5 if paar else 2.399)
         var hell: float = r.randf_range(0.86, 1.0)
         for s in ([0.0, PI] if paar else [0.0]):
-            var aus:= Vector3(cos(az + s), 0, sin(az + s))
+            var aus:= _blattseite(a, i, az + s)
             var stiel: float = lang * lerpf(0.2, 0.55, clampf(lang / 0.16, 0.0, 1.0))
             var kopf: Vector3 = o + a._orte[i] + aus * stiel * 0.85 + Vector3(0, stiel * lerpf(0.5, -0.5, welk), 0)
             _rohr(stiel_lila if zeichen == "p" else stielfarbe, o + a._orte[i], kopf, 0.0012, 3)
@@ -307,7 +380,11 @@ static func botanisch(p: GrowPflanze) -> Node3D:
             var neig: float = lerpf(0.12, -1.25, welk) - lang * 0.9 + r.randf_range(-0.1, 0.1)
             _hand(_m(bild), kopf, aus, neig, lang, finger, Color(hell, hell, hell))
 
-    # Blüten: jede so dick, wie sie wirklich ist.
+    # Blüten: jede so dick, wie sie wirklich ist. Bei sehr vielen bekommt jede weniger Kelche,
+    # sonst dauert das Malen zu lange. Auf dem Bild sind sie dann ohnehin kleiner.
+    var bluehend:= 0
+    for g in a.k_knospe: if g >= 0.01: bluehend += 1
+    _genau = clampf(110.0 / maxf(bluehend, 1.0), 0.3, 1.0)
     var kn: Material = _m("knospe%d" % p.sorte.knospe if lebt else "knospe_trocken")
     var reif: float = snappedf(clampf(p.bluete, 0.0, 1.4), 0.1)
     var narbe: Color = Color(0.95, 0.94, 0.85).lerp(Color(0.86, 0.45, 0.16), clampf((reif - 0.45) * 1.9, 0.0, 1.0)).lerp(Color(0.5, 0.26, 0.14), clampf((reif - 1.0) * 2.2, 0.0, 1.0))
@@ -336,6 +413,58 @@ static func botanisch(p: GrowPflanze) -> Node3D:
             var i: int = r.randi() % n
             if a.k_leben[i] == 1: _rund(_m("", Color(0.93, 0.92, 0.85)), o + a._orte[i] + Vector3(r.randf_range(-0.05, 0.05), 0.01, r.randf_range(-0.05, 0.05)), [[0.0, 0.0], [0.002, 0.003], [0.004, 0.0]], 4)
     return _fertig(ziel)
+
+# Zu welcher Seite ein Blatt geht. Liegt der Trieb, sitzen manche Blätter oben oder unten dran:
+# Der Stiel dreht sich dann zur Seite, die Fläche schaut wieder ins Licht.
+static func _blattseite(a: GrowAufbau, i: int, az: float) -> Vector3:
+    var aus:= Vector3(cos(az), 0, sin(az))
+    if not a.gebogen: return aus
+    var d: Vector3 = a.k_ri[i]
+    if d.y > 0.94: return aus
+    var q: Vector3 = GrowHaltung._dreh(Vector3.UP, d) * aus
+    var f:= Vector3(q.x, 0, q.z)
+    var quer:= d.cross(Vector3.UP).normalized() * (1.0 if fposmod(az, TAU) < PI else -1.0)
+    return (f + quer * (1.0 - clampf(f.length(), 0.0, 1.0)) * 1.4).normalized()
+
+# Die Schnüre beim LST: vom Trieb zum Topfrand. Und das Netz beim Scrog.
+static func _schnuere(a: GrowAufbau, o: Vector3, topf_oben: float) -> void :
+    if sparsam: return
+    var schnur:= _m("", Color(0.78, 0.74, 0.62))
+    if a.gebogen and a.k_halt.has(GrowHaltung.SCHNUR):
+        var rand: float = topf_oben / 0.3 * 0.18
+        for t in a.t_leben.size():
+            if a.t_leben[t] == 0 or a.t_fest[t] == 0: continue
+            var seit:= 0
+            var letzter:= -1
+            var stellen:= []
+            for i in a.k_trieb.size():
+                if a.k_trieb[i] != t or a.k_halt[i] != GrowHaltung.SCHNUR: continue
+                letzter = i
+                seit += 1
+                if seit % 4 == 0: stellen.append(i)
+            if letzter >= 0 and not stellen.has(letzter): stellen.append(letzter)
+            for i in stellen:
+                var p: Vector3 = o + a._orte[i]
+                var weg:= Vector3(p.x, 0, p.z)
+                if weg.length() < 0.03: weg = Vector3(a.k_ri[i].x, 0, a.k_ri[i].z)
+                var fest:= weg.normalized() * rand + Vector3(0, topf_oben + 0.012, 0) if topf_oben > 0.0 else weg.normalized() * maxf(weg.length(), 0.1)
+                _rohr(schnur, p + Vector3(0, 0.004, 0), fest, 0.0009, 3)
+                _rohr(schnur, p - a.k_ri[i] * 0.003, p + a.k_ri[i] * 0.003, 0.0045, 5)
+    if a.netz_h > 0.0:
+        var netz:= _m("", Color(0.88, 0.88, 0.84))
+        var halb: float = a.netz_kante * 0.5
+        var seite:= maxi(1, int(round(a.netz_kante / a.netz_masche)))
+        var y: float = o.y + a.netz_h
+        for k in seite + 1:
+            var w: float = -halb + a.netz_kante * k / seite
+            _rohr(netz, Vector3(w, y, -halb), Vector3(w, y, halb), 0.0011, 3)
+            _rohr(netz, Vector3( - halb, y, w), Vector3(halb, y, w), 0.0011, 3)
+        # Der Rahmen steht auf vier Stäben.
+        var stab:= _m("", Color(0.72, 0.60, 0.38))
+        for x in [-halb, halb]:
+            _rohr(stab, Vector3(x, y, -halb), Vector3(x, y, halb), 0.0045, 6)
+            _rohr(stab, Vector3( - halb, y, x), Vector3(halb, y, x), 0.0045, 6)
+            for z in [-halb, halb]: _rohr(stab, Vector3(x, 0, z), Vector3(x, y + 0.02, z), 0.0055, 6)
 
 static func _fingerlaenge(k: int, finger: int) -> float:
     var mitte:= finger / 2
@@ -408,8 +537,8 @@ static func _bluete_fein(_kn: Material, blatt: Material, narbe: Color, p: Vector
     var grund: int = r.randi()
     var haut:= _m("", Color.WHITE)
     var nm:= _m("narbe", Color.WHITE)
-    var kelch: float = clampf(rad * 0.42, 0.0026, 0.0068)
-    var voll: float = clampf(h * rad / (kelch * kelch) * 1.25, 3.0, 64.0)
+    var kelch: float = clampf(rad * 0.42, 0.0026, 0.0068) / pow(_genau, 0.35)
+    var voll: float = clampf(h * rad / (kelch * kelch) * 1.25 * _genau, 3.0, 64.0)
     var zahl: int = ceili(voll)
     for i in zahl:
         r.seed = grund + i * 131
@@ -433,14 +562,14 @@ static func _bluete_fein(_kn: Material, blatt: Material, narbe: Color, p: Vector
                 var d: Vector3 = ri.cross(Vector3.UP).normalized() * 0.00055
                 _quad(nm, c - d, c + d, c + ri * l + d, c + ri * l - d, Vector2.ZERO, Vector2.ONE, narbe)
         # Harz: helle Punkte auf der Haut. Milchig, mit der Reife mehr Bernstein.
-        for k in int(lerpf(1.0, 7.0, clampf(reif * 1.3, 0.0, 1.0))):
+        for k in int(lerpf(1.0, 7.0 * _genau, clampf(reif * 1.3, 0.0, 1.0))):
             var e:= Vector3(r.randf_range(-1, 1), r.randf_range(-0.6, 1), r.randf_range(-1, 1)).normalized()
             var o: Vector3 = q + achse * g * 1.05 + e * Vector3(1.0, 1.35, 1.0) * g * 1.02
             var hc:= Color(0.93, 0.92, 0.82) if r.randf() > clampf((reif - 0.7) * 0.7, 0.0, 0.6) else Color(0.86, 0.60, 0.24)
             var x: Vector3 = e.cross(Vector3.UP if absf(e.y) < 0.9 else Vector3.RIGHT).normalized() * 0.00042
             var y: Vector3 = e.cross(x).normalized() * 0.00042
             _quad(nm, o - x - y, o + x - y, o + x + y, o - x + y, Vector2.ZERO, Vector2.ONE, hc)
-    for i in clampi(int(h / 0.014), 1, 6):
+    for i in clampi(int(h / 0.014 * _genau), 1, 6):
         r.seed = grund - 17 * (i + 1)
         var w2: float = i * 2.4 + 0.5
         var aus2:= Vector3(sin(w2), 0, cos(w2))

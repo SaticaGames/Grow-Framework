@@ -69,7 +69,7 @@ func _portrait(miene: String, hoch: int) -> TextureRect:
 
 # --- Ein Bericht ------------------------------------------------------------------------------
 const KURZ := {"zuviel_wasser": "Zu nass", "durst": "Zu trocken", "zuviel_duenger": "Zu viel Dünger", "zuwenig_duenger": "Zu wenig Dünger", "hitze": "Hitze", "dunkel": "Zu wenig Licht", "feucht": "Schimmel", "ph": "Falscher pH",
-	"spinnmilben": "Spinnmilben", "blattlaeuse": "Blattläuse", "thripse": "Thripse", "trauermuecken": "Trauermücken", "mehltau": "Mehltau"}
+	"spinnmilben": "Spinnmilben", "blattlaeuse": "Blattläuse", "thripse": "Thripse", "trauermuecken": "Trauermücken", "mehltau": "Mehltau", "lst": "LST", "scrog": "Scrog-Netz"}
 var _thema := ""
 var _dran := {}          # Thema -> wie viele davon schon dran waren
 func _neuer() -> void:
@@ -198,7 +198,8 @@ func _schluss(b: GrowBericht) -> void:
 	if not _echt.is_empty(): k.add_child(text("Das Modell kennt nur die Eckdaten. Weicht es ab, lag es an etwas, das nicht in den Zahlen steht.", LEISE))
 	_reel(ziel, b.plan, int(b.plan.saat))
 	var hf := b.hauptfehler()
-	if not hf.is_empty():
+	if b.plan.get("form", "") != "": _technik(ziel, b, sp)
+	elif not hf.is_empty():
 		var x := kasten(ziel, "Was hat es gekostet?")
 		x.add_child(text("Der größte Fehler: %s, ab Tag %d%s." % [GrowLauf.FEHLER[hf.id], hf.von, ", nie bemerkt" if int(hf.bis) < 0 else ", bemerkt an Tag %d" % int(hf.bis)]))
 		var kn := knopf(x, "Denselben Grow ohne diesen Fehler rechnen", func(): pass, "handeln")
@@ -221,6 +222,30 @@ func _schluss(b: GrowBericht) -> void:
 			)
 	knopf(ziel, "Mit Diagrammen auswerten", func(): auswerten.emit(sp, null))
 	knopf(ziel, "Noch ein Bericht", _neuer)
+
+# Dieselbe Pflanze, gleich viele Tage, nur ohne LST oder Netz.
+func _technik(ziel: Node, b: GrowBericht, sp: GrowSpur) -> void:
+	var name_: String = KURZ[b.plan.form]
+	var x := kasten(ziel, "Was hat %s gebracht?" % ("das Netz" if b.plan.form == "scrog" else "LST"))
+	x.add_child(text("Dieselbe Pflanze noch einmal, gleich viele Tage, aber frei gewachsen."))
+	var kn := knopf(x, "Zum Vergleich rechnen", func(): pass, "handeln")
+	kn.pressed.connect(func():
+		if kn.disabled: return
+		kn.disabled = true
+		kn.text = "Rechnet ..."
+		var s2 := GrowSpur.new()
+		s2.name = sp.name + ", frei gewachsen"
+		var l: GrowLauf = await GrowLauf.laufe(self, self, b.gegenprobe(), Callable(), s2)
+		if l == null: return
+		var g := l.gramm()
+		var h := roundi(l.hoehe() * 100.0)
+		l.queue_free()
+		if not is_instance_valid(kn): return
+		kn.visible = false
+		_balken(x, [[name_, b.ende.gramm, GELB], ["Frei gewachsen", g, BLAU]])
+		x.add_child(text("Sie ist %d cm hoch statt %d cm." % [b.ende.hoehe, h], GELB))
+		x.add_child(text(GrowBericht.EHRLICH, LEISE))
+		knopf(x, "Beide in Diagrammen vergleichen", func(): auswerten.emit(sp, s2), "handeln"))
 
 # Aus dem Bericht wird direkt ein Reel. Die Vorlage ist dieselbe wie in filme/bericht.tscn.
 func _reel(ziel: Node, plan: Dictionary, nummer: int) -> void:

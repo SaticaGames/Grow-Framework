@@ -36,6 +36,7 @@ func starte(s: GrowSorte, substrat := "erde", topf := 11.0, saat := 0, genom := 
 	GrowZeit.minute = 6.0 * 60.0
 	for k in get_children(): k.free()
 	ernte = null
+	netz_gemeldet = false
 	tag = 0.0
 	_stunde = 0
 	liter_ges = 0.0
@@ -82,7 +83,19 @@ func _klima_nach_phase() -> void:
 	elif b < 0.6: licht = 850.0; feuchte = 55.0; ec = 1.9
 	else: licht = 900.0; feuchte = 48.0; ec = 1.7 if b < 0.9 else 1.0
 	# Wachsen, bis sie eine gute Größe hat, dann in die Blüte schicken.
-	if not pflanze.auto(): lichtstunden = 18.0 if b <= 0.0 and pflanze.alter < 28.0 else 12.0
+	# Im Scrog erst, wenn das Netz zu gut zwei Dritteln voll ist.
+	if not pflanze.auto(): lichtstunden = 18.0 if b <= 0.0 and (pflanze.alter < 28.0 or (_im_netz() and pflanze.netz_voll() < NETZ_VOLL and pflanze.alter < 80.0)) else 12.0
+
+# Ab hier stellen die meisten Grower beim Scrog auf Blüte um. Eine Faustregel, keine Messung:
+# Beim Stretch füllt sich der Rest.
+const NETZ_VOLL := 0.7
+var netz_gemeldet := false
+func _im_netz() -> bool: return pflanze.bau != null and pflanze.bau.netz_h > 0.0
+func _netz_pruefen() -> void:
+	if netz_gemeldet or not _im_netz() or pflanze.bluete > 0.0 or pflanze.netz_voll() < NETZ_VOLL: return
+	netz_gemeldet = true
+	if spur: spur.merke(tag, "gut", "Netz zu 70 % voll")
+	ereignis.emit("Das Netz ist zu 70 % voll: Zeit für die Blüte", 1)
 
 func in_bluete_schicken() -> void: lichtstunden = 12.0
 
@@ -95,6 +108,7 @@ func stunde() -> void:
 		return
 	if pflanze == null or not pflanze.lebt(): return
 	if auto_klima and _stunde % 24 == 0: _klima_nach_phase()
+	if _stunde % 24 == 0: _netz_pruefen()
 	if spur and _stunde % 24 == 0: _schreibe_tag()
 	GrowPflanze.bonus["plage"] = 1.0 if plagen_kommen else 0.0
 	# Pilze kommen mit den Plagen, oder wenn jemand die Luft selbst einstellt und es übertreibt.
@@ -207,7 +221,7 @@ func _schreibe_tag(schluss := false) -> void:
 # --- Schnappschuss --------------------------------------------------------------------------
 # Alles, was eine Pflanze und ihr Zelt ausmacht, als Kopie. Nicht über speichern(): Dort fehlt, was
 # ein Spielstand nicht braucht, und dann käme beim Weiterrechnen etwas anderes heraus.
-const EINSTELLUNG := ["licht", "lichtstunden", "temp", "feuchte", "ec", "ph", "auto_giessen", "auto_klima", "plagen_kommen", "trocken_temp", "trocken_feuchte", "tag", "_stunde", "liter_ges"]
+const EINSTELLUNG := ["licht", "lichtstunden", "temp", "feuchte", "ec", "ph", "auto_giessen", "auto_klima", "plagen_kommen", "trocken_temp", "trocken_feuchte", "tag", "_stunde", "liter_ges", "netz_gemeldet"]
 static var _felder := {}
 static func _namen(o: Object) -> Array:
 	var k: Script = o.get_script()

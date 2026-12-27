@@ -36,13 +36,18 @@ var _meldung := ""
 var _sorte := "white_widow"
 var _substrat := "erde"
 var _topf := 11.0
+var _platz := 0.25           # m² je Pflanze
+var _form := "frei"          # wie die nächste Pflanze wächst: frei, lst, netz
+var _netz_hoch := 25.0       # cm
+var _masche := 8.0           # cm
+var _nur_holz := false
 
 # Beim Wechsel des Aussehens zieht die Pflanze mit um: abgeben() auf der alten Seite, dann baut die neue sie ein.
 static var _umzug := {}
 func abgeben() -> void:
 	for v in sim.ereignis.get_connections(): sim.ereignis.disconnect(v.callable)
 	sim.get_parent().remove_child(sim)
-	_umzug = {"sim": sim, "tempo": tempo, "richtung": richtung, "sorte": _sorte, "substrat": _substrat, "topf": _topf, "jetzt": _jetzt, "gewarnt": _gewarnt, "probe": _probe}
+	_umzug = {"sim": sim, "tempo": tempo, "richtung": richtung, "sorte": _sorte, "substrat": _substrat, "topf": _topf, "platz": _platz, "form": _form, "netz": [_netz_hoch, _masche], "jetzt": _jetzt, "gewarnt": _gewarnt, "probe": _probe}
 
 func baue() -> void:
 	var u := _umzug
@@ -101,7 +106,7 @@ func baue() -> void:
 	if not u:
 		neue_pflanze("white_widow")
 		return
-	_sorte = u.sorte; _substrat = u.substrat; _topf = u.topf; _gewarnt = u.gewarnt; _probe = u.probe
+	_sorte = u.sorte; _substrat = u.substrat; _topf = u.topf; _platz = u.platz; _form = u.form; _netz_hoch = u.netz[0]; _masche = u.netz[1]; _gewarnt = u.gewarnt; _probe = u.probe
 	tempo = u.tempo
 	for i in GAENGE.size(): _faerbe(_tempo_reihe.get_child(i), GAENGE[i][0] == tempo)
 	laufe(u.richtung)
@@ -128,7 +133,11 @@ func neue_pflanze(id: String, genom := {}, saat := 0) -> void:
 		var e: Dictionary = eigene[int(id.trim_prefix("eigen"))]
 		s = e.sorte; genom = e.genom; saat = e.saat
 	else: s = load("res://addons/grow_framework/sorten/%s.tres" % id)
+	sim.flaeche = _platz
 	sim.starte(s, _substrat, _topf, saat, genom)
+	if _form != "frei":
+		if p().bau == null: p().baue_auf()
+		_forme(_form)
 	_meldung = ""
 	_probe = ""
 	_bis_reif = false
@@ -150,9 +159,11 @@ func _process(d: float) -> void:
 	_malen -= d
 	if _malen <= 0.0 and p():
 		var t1 := Time.get_ticks_msec()
+		p().nur_holz = _nur_holz
 		sim.zeichne()
 		# Beim Spulen öfter malen, aber nur so oft, wie das Gerät es schafft.
-		_malen = clampf((Time.get_ticks_msec() - t1) * 0.003, 0.07, 0.45) if sim.im_rueckblick() else 0.45
+		var kostet := (Time.get_ticks_msec() - t1) * 0.003
+		_malen = clampf(kostet, 0.07, 0.45) if sim.im_rueckblick() else clampf(kostet, 0.45, 2.0)
 		kammer.licht(clampf(sim.licht, 60.0, 1500.0) if sim.raum.licht_an() or tempo > 1.0 or sim.im_rueckblick() else 60.0)
 		kammer.blick(maxf(0.10, sim.hoehe()))
 	kammer.drehe(kammer._teller.rotation.y + d * 0.25)
@@ -388,6 +399,7 @@ func _zustand() -> void:
 	zeile(w, "Höhe", func(): return "%d cm" % roundi(sim.hoehe() * 100.0))
 	zeile(w, "Blattfläche", func(): return "%s m²" % GrowStil.komma(p().laubflaeche(), 2) if p() else "")
 	zeile(w, "Triebe", func(): return str(p().triebe) if p() else "")
+	if p() and p().form() == "netz": zeile(w, "Netz", func(): return "%d %% voll" % roundi(p().netz_voll() * 100.0) if p() else "")
 	zeile(w, "Wasser im Topf", func(): return "%d %%" % roundi(p().wasser) if p() else "")
 	zeile(w, "pH und EC im Topf", func(): return "%s und %s" % [GrowStil.komma(p().ph), GrowStil.komma(p().ec_wirkt())] if p() else "")
 	zeile(w, "VPD", func(): return "%s kPa" % GrowStil.komma(sim.raum.vpd(), 2) if p() else "")
@@ -401,7 +413,6 @@ func _steuern() -> void:
 		knopf(g, "Gießen", func(): _tu(func(): sim.giesse(), "Gegossen."))
 		knopf(g, "Toppen", func(): _tu(func(): return p().toppe(), "Spitze abgeschnitten.", "Dafür ist sie zu klein oder schon in der Blüte."))
 		knopf(g, "Entlauben", func(): _tu(func(): p().entlaube(0.2), "Schattenblätter abgenommen."))
-		knopf(g, "Runterbinden", func(): _tu(func(): return p().binde_runter(), "Alle Triebe flach gelegt."))
 		knopf(g, "Unten putzen", func(): _tu(func(): return p().putze_unten(), "Schwache Triebe unten weg.", "Geht nur einmal und nicht bei kleinen Pflanzen."))
 		knopf(g, "In die Blüte", func():
 			_greife_ein()
@@ -418,6 +429,7 @@ func _steuern() -> void:
 				kammer.licht(200.0)
 				zeige("anteil")
 			else: _meldung = "Es gibt noch nichts zu ernten.", "handeln")
+		_formen(kasten(_inhalt, "Formen: LST und Scrog"))
 		var a := kasten(_inhalt, "Umgebung")
 		auswahl(a, [[true, "Von selbst"], [false, "Ich stelle ein"]], sim.auto_klima, func(x):
 			_greife_ein()
@@ -444,7 +456,60 @@ func _steuern() -> void:
 	n.add_child(text("Worin", LEISE))
 	auswahl(n, [["erde", "Erde"], ["living_soil", "Lebende Erde"], ["coco", "Kokos"], ["hydro", "Wassertank"]], _substrat, func(x): _substrat = x, 2)
 	regler(n, "Topf", 3, 50, 1, _topf, func(x): return "%d Liter" % x, func(x): _topf = x)
+	regler(n, "Platz", 30, 120, 5, roundf(sqrt(_platz) * 100.0), func(x): return "%d x %d cm" % [x, x], func(x): _platz = x * x / 10000.0)
+	n.add_child(text("Wie sie wachsen soll", LEISE))
+	auswahl(n, FORMEN, _form, func(x): _form = x, 3)
 	knopf(n, "Einpflanzen", func(): neue_pflanze(_sorte), "handeln")
+
+# --- Formen ----------------------------------------------------------------------------------
+const FORMEN := [["frei", "Frei"], ["lst", "LST"], ["netz", "Scrog-Netz"]]
+# Stellt um, wie sie ab jetzt wächst. Gibt zurück, ob es noch geht.
+func _forme(f: String) -> bool:
+	if p() == null or p().bau == null: return false
+	if f != "frei" and not p().bau.formbar(): return false
+	if f == "netz":
+		p().bau.lst_dauer = false
+		return p().spanne_netz(_netz_hoch / 100.0, _masche / 100.0)
+	if p().form() == "netz": p().nimm_netz_ab()
+	if f == "lst": p().lst()
+	else: p().lass_frei()
+	return true
+
+func _formen(k: VBoxContainer) -> void:
+	if p() == null or p().bau == null: return
+	var jetzt := p().form()
+	auswahl(k, FORMEN, jetzt, func(x):
+		if x == p().form(): return
+		_tu(func(): return _forme(x), {"frei": "Alles gelöst: Was verholzt ist, bleibt krumm.", "lst": "LST: Alle drei Tage wird nachgebunden.", "netz": "Netz gespannt: Jeden Tag wird eingeflochten."}[x], "Dafür ist sie zu weit in der Blüte. Das Holz ist fest.")
+		zeige("steuern"), 3)
+	match jetzt:
+		"frei": k.add_child(text("Sie wächst, wie sie will. LST bindet die Triebe flach an, ein Scrog-Netz führt sie waagerecht unter einem Gitter entlang.", LEISE))
+		"lst": k.add_child(text("Wer über die anderen hinausragt, wird flach angebunden. Die Spitze steht nach ein bis zwei Tagen wieder auf, unterwegs treiben neue Triebe aus.", LEISE))
+		"netz":
+			zeile(k, "Netz", func(): return ["%d %% voll" % roundi(p().netz_voll() * 100.0), GRUEN if p().netz_voll() >= ProgSim.NETZ_VOLL else PAPIER] if p() else "")
+			k.add_child(text("Ab etwa 70 % stellen die meisten auf Blüte um. Das ist eine Faustregel. Danach streckt sie sich und füllt den Rest.", LEISE))
+			regler(k, "Höhe über der Erde", 10, 60, 1, roundf(p().bau.netz_h * 100.0), func(x): return "%d cm" % x, func(x): _netz_neu(x, _masche))
+			regler(k, "Maschenweite", 5, 15, 1, roundf(p().bau.netz_masche * 100.0), func(x): return "%d cm" % x, func(x): _netz_neu(_netz_hoch, x))
+			auswahl(k, [[true, "Flicht von selbst"], [false, "Ich flechte"]], p().bau.netz_flechten, func(x):
+				_greife_ein()
+				p().bau.netz_flechten = x
+				zeige("steuern"), 2)
+			if not p().bau.netz_flechten: knopf(k, "Jetzt einflechten", func(): _tu(func(): return p().bau.formbar() and p().bau.flechte() > 0, "Eingeflochten.", "Gerade schaut kein Trieb weit genug heraus."))
+	var g := reihen(k, 2)
+	if jetzt != "netz": knopf(g, "Einmal runterbinden", func(): _tu(func(): return p().bau.formbar() and p().binde_runter(), "Runtergebunden.", "Da ist gerade nichts zu biegen. Sie braucht mindestens fünf Knoten und darf nicht zu weit in der Blüte sein."))
+	knopf(g, "Höchsten Trieb knicken", func(): _tu(func(): return p().knicke(), "Geknickt.", "Dafür ist sie zu klein oder schon zu weit in der Blüte."))
+	auswahl(k, [[false, "Ganze Pflanze"], [true, "Nur die Triebe"]], _nur_holz, func(x):
+		_nur_holz = x
+		_malen = 0.0, 2)
+	k.add_child(text("Modell nach Bastien 2013. Wie schnell sich ein Cannabistrieb aufrichtet, ist geschätzt. Einen sauberen Versuch zum Ertrag haben wir nicht gefunden.", LEISE))
+
+func _netz_neu(hoch: float, masche: float) -> void:
+	_netz_hoch = hoch
+	_masche = masche
+	if p() == null: return
+	_greife_ein()
+	p().bau.stelle_netz(hoch / 100.0, masche / 100.0)
+	_malen = 0.0
 
 func _hand(t: String) -> void: if sim.spur and t != "Gegossen": sim.spur.merke(sim.tag, "hand", t)
 

@@ -68,12 +68,17 @@ var aroma:= 0.9
 var samen_reif:= 0.0
 var samen_weiblich:= false
 var mehltau:= 0.0
-# Wie gut das Netz geflochten ist, 0 bis 1. Im botanischen Modus legt das die Triebe flach.
+# Wie gut das Netz geflochten ist, 0 bis 1. Im botanischen Modus spannt das ein echtes Netz:
+# 1 zieht jeden Trieb früh nach, 0 lässt viele davonwachsen.
 var netz_gut:= -1.0:
     set(v):
         netz_gut = v
-        if v >= 0.0 and bau != null and not _laedt: bau.netz(0.55 + 0.35 * v)
+        if v < 0.0 or bau == null or _laedt: return
+        bau.netz_guete = clampf(v, 0.0, 1.0)
+        if bau.netz_h < 0.0: spanne_netz(clampf(bau.hoehe * 0.6, 0.2, 0.45))
 var _laedt: = false
+# Nur Stamm, Triebe, Schnüre und Netz zeichnen, zum Ansehen, wie sie gebaut ist.
+var nur_holz: = false
 # Erbgut dieser einen Pflanze. Daraus kommen alle Phänotyp-Werte.
 var genom: = {}
 # Krankheiten: id -> {staerke, tage, bekannt, getestet}. Siehe GrowSeuche.
@@ -408,8 +413,7 @@ func toppe(trieb: = 0) -> bool:
 func binde_runter(trieb: = -1, winkel: = 0.8) -> bool:
     if botanisch() and bau:
         if not lebt(): return false
-        if trieb < 0: bau.netz(winkel)
-        else: bau.biege(trieb, winkel)
+        if not (bau.binde(winkel) > 0 if trieb < 0 else bau.biege(trieb, winkel)): return false
         gebunden = true
         _belaste(0.1)
         zeichne()
@@ -419,6 +423,40 @@ func binde_runter(trieb: = -1, winkel: = 0.8) -> bool:
     _belaste(0.15)
     zeichne()
     return true
+# Scrog: ein waagerechtes Netz über dem Topf. Wer hindurchwächst, wird darunter zurückgezogen und
+# in die nächste freie Masche geführt, jeden Tag, bis der Stretch vorbei ist.
+# hoch: Meter über der Erde. masche: Weite in Metern. kante: Länge des Netzes, 0 = der ganze Platz.
+func spanne_netz(hoch:= 0.25, masche:= 0.08, kante:= 0.0) -> bool:
+    if not lebt() or bau == null: return false
+    bau.spanne_netz(hoch, masche, kante)
+    if netz_gut >= 0.0: bau.netz_guete = clampf(netz_gut, 0.0, 1.0)
+    gebunden = true
+    _schluessel = ""
+    zeichne()
+    return true
+func nimm_netz_ab() -> void:
+    if bau: bau.netz_ab()
+    _schluessel = ""
+    zeichne()
+# Alle drei Tage nachbinden, wie man es bei LST macht.
+func lst(an:= true) -> bool:
+    if bau == null or not lebt(): return false
+    bau.lst_dauer = an
+    # Eine junge Pflanze ist noch zu klein. Sobald sie sieben Knoten hat, geht es von selbst los.
+    return binde_runter() if an and bau.t_nr[0] >= 7 else true
+# Alles wieder frei: Schnüre ab, Netz ab. Was verholzt ist, bleibt krumm.
+func lass_frei() -> void:
+    if bau == null: return
+    bau.lst_dauer = false
+    bau.netz_ab()
+    GrowHaltung.loese(bau)
+    gebunden = false
+    _schluessel = ""
+    zeichne()
+# "frei", "lst" oder "netz"
+func form() -> String: return "frei" if bau == null else ("netz" if bau.netz_h > 0.0 else ("lst" if bau.lst_dauer else "frei"))
+func netz_voll() -> float: return bau.netz_voll() if bau else 0.0
+
 # anteil 0..0.8: wie viel vom Laub runter soll. Genommen wird, was im Schatten hängt.
 func entlaube(anteil: = 0.0) -> void :
     if botanisch() and bau:
@@ -441,10 +479,10 @@ func knicke(trieb: = -1) -> bool:
             var hoch: = -1.0
             for i in bau.k_trieb.size():
                 var q: int = bau.k_trieb[i]
-                if bau.t_leben[q] == 1 and bau.t_fest[q] == 0 and bau.t_nr[q] >= 4 and bau.knoten_hoehe(i) > hoch:
+                if bau.t_leben[q] == 1 and bau.t_nr[q] >= 4 and bau.knoten_hoehe(i) > hoch:
                     hoch = bau.knoten_hoehe(i)
                     t = q
-        if t < 0 or not bau.biege(t, 0.85): return false
+        if t < 0 or not GrowHaltung.knicke(bau, t): return false
         geknickt += 1
         _belaste(0.3)
         zeichne()
@@ -879,7 +917,7 @@ func zeichne() -> void :
         var z: int = 0
         for i in bau.k_zeichen.size(): z += bau.k_zeichen[i] * (i + 1) + (3 if bau.k_mangel[i] > 0.5 else 0)
         var kb: = str(["b", bau.k_leben.size(), bau.t_leben.size(), int(log(maxf(bau.blattflaeche(), 0.0001)) * 12.0), int(log(maxf(bau.knospen_masse(), 0.05)) * 8.0), z, 
-            int(clampf(saft, 0.0, 1.0) * 6.0), int(clampf(bluete, 0.0, 1.6) * 14.0), lebt(), grob, int(schimmel * 6.0), mit_topf, gemulcht, int(clampf(wasser, 0.0, 130.0) / 25.0), topf_liter, substrat.id])
+            int(clampf(saft, 0.0, 1.0) * 6.0), int(clampf(bluete, 0.0, 1.6) * 14.0), lebt(), grob, int(schimmel * 6.0), mit_topf, gemulcht, int(clampf(wasser, 0.0, 130.0) / 25.0), topf_liter, substrat.id, bau.haltung_nr, bau.netz_h, bau.netz_masche, nur_holz])
         if kb == _schluessel: return
         _schluessel = kb
         if _bild: _bild.free()
@@ -1093,6 +1131,7 @@ func _schritt_botanisch(m: float) -> void :
             bluete_tag = 0.0
     elif kurz: reiz = 1.0
 
+    if r and r.netz and bau.netz_h < 0.0 and bau.t_nr[0] >= 5 and not bau.bluete_an: spanne_netz()
     # 5. Der eigentliche Rechenschritt.
     var so: Array = r.vpd_soll() if r else [0.7, 1.3]
     if hell: vpd_stress = lerpf(vpd_stress, clampf(maxf(maxf(so[0] - vpd, 0.0) / 0.45, maxf(vpd - so[1], 0.0) / 0.9), 0.0, 1.0), clampf(d * 6.0, 0.0, 1.0))

@@ -67,6 +67,31 @@ func _ready() -> void:
 		for r in ProgPflanze.REITER:
 			p.zeige(r[0]); await _bild("%d_zelt_%s" % [i, r[0]])
 			i += 1
+	if will("formen"):
+		g.zeige("pflanze")
+		var p: ProgPflanze = g.seiten.pflanze
+		p._platz = 0.36; p._topf = 20.0; p._form = "netz"; p._netz_hoch = 22.0
+		p.neue_pflanze("white_widow", {}, 4711); p.laufe(0)
+		p.zeige("steuern")
+		for h in 24 * 22: p.sim.stunde()
+		p._tu(func(): return p.p().toppe(), "Spitze abgeschnitten.")
+		for h in 24 * 15: p.sim.stunde()
+		await _bild("40_netz")
+		p._nur_holz = true; p._malen = 0.0; p.zeige("steuern"); await _bild("41_netz_holz")
+		for h in 24 * 45: p.sim.stunde()
+		p._nur_holz = false; p._malen = 0.0; p.zeige("steuern"); await _bild("42_netz_bluete")
+		p._form = "lst"; p._platz = 0.25; p._topf = 11.0
+		p.neue_pflanze("white_widow", {}, 4711); p.laufe(0)
+		for h in 24 * 34: p.sim.stunde()
+		p.zeige("steuern"); await _bild("43_lst")
+		for h in 24 * 40: p.sim.stunde()
+		p.zeige("zustand"); await _bild("44_lst_bluete")
+		var be: ProgBericht = g.seiten.bericht
+		g.zeige("bericht")
+		be._thema = "scrog"; be.uebersicht(); await _bild("45_themen")
+		be._neuer()
+		while be.bericht == null or be.bericht.ende.is_empty(): await get_tree().process_frame
+		await _warte(6); await _bild("46_scrog_bericht")
 	if will("auswertung"):
 		g.zeige("auswertung"); await _bild("24_auswertung_leer")
 		g.zeige("pflanze")

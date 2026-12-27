@@ -26,6 +26,7 @@ var _an := {}
 var _behandelt := {}
 var _getoppt := false
 var _gebunden := false
+var umgestellt := -1              # Tag, an dem auf 12 Stunden Licht gestellt wurde
 var _trocken := false
 
 func beginne(p: Dictionary) -> void:
@@ -49,6 +50,7 @@ func beginne(p: Dictionary) -> void:
 	_behandelt = {}
 	_getoppt = false
 	_gebunden = false
+	umgestellt = -1
 	_trocken = false
 	_schlimm = 0
 	_seit_bluete = -1.0
@@ -59,7 +61,7 @@ func _tat(k: String) -> void:
 	if spur == null: return
 	var t := k.split(":")
 	if t.size() == 2: spur.merke(tag, "fehler" if t[0] == "an" else "gut", ("%s" if t[0] == "an" else "Behoben: %s") % FEHLER[t[1]])
-	else: spur.merke(tag, "hand", {"toppen": "Getoppt", "binden": "Runtergebunden"}.get(k, k))
+	else: spur.merke(tag, "hand", {"toppen": "Getoppt", "binden": "Runtergebunden", "lst": "Runtergebunden", "lst2": "Nachgebunden", "netz": "Netz gespannt", "netz2": "Eingeflochten", "netz_voll": "Auf Blüte umgestellt"}.get(k, k))
 
 func hat(id: String) -> bool: return bool(_an.get(id, false))
 
@@ -153,7 +155,12 @@ func stunde_weiter() -> void:
 		_fehler_pruefen()
 	var b := pflanze.bluete
 	var auto: bool = plan.get("auto", false)
-	lichtstunden = 18.0 if auto or tag < float(plan.get("veg_tage", 28)) else 12.0
+	var lange: bool = auto or tag < float(plan.get("veg_tage", 28))
+	if plan.get("form", "") == "scrog" and umgestellt < 0: lange = tag < 28.0 or (tag < 80.0 and not netz_gemeldet)
+	if not lange and umgestellt < 0:
+		umgestellt = int(tag)
+		if plan.get("form", "") == "scrog": _tat("netz_voll")
+	lichtstunden = 18.0 if lange else 12.0
 	var voll := float(plan.get("ppfd", 600.0))
 	licht = minf(voll, 250.0) if tag < 10.0 else (minf(voll, 450.0) if b <= 0.0 else voll)
 	if hat("dunkel"): licht *= 0.35
@@ -177,6 +184,7 @@ func stunde_weiter() -> void:
 	if bool(plan.get("toppen", false)) and not _getoppt and tag >= 22.0 and pflanze.bluete <= 0.0:
 		_getoppt = true
 		if pflanze.toppe(0): _tat("toppen")
+	_formen()
 	# Wird sie fürs Zelt zu hoch, werden die Triebe heruntergebunden.
 	if not _gebunden and stunden % 24 == 0 and hoehe() > float(plan.get("binden_ab", 9.0)) and pflanze.bluete < 0.35:
 		_gebunden = true
@@ -191,6 +199,18 @@ func stunde_weiter() -> void:
 			_schreibe_tag(true)
 			spur.ende = {"wie": "ernte", "tag": int(tag), "gramm": gramm()}
 			spur.merke(tag, "gut", "Geerntet")
+
+# LST: ab Tag 21 herunterbinden und alle drei Tage nachbinden. Scrog: Netz drauf, jeden Tag flechten.
+func _formen() -> void:
+	var f: String = plan.get("form", "")
+	if f == "" or stunden % 24 != 0: return
+	_gebunden = true
+	if f == "lst":
+		if int(tag) == 21 and pflanze.lst(): _tat("lst")
+		elif int(tag) == 31 and pflanze.bau.formbar(): _tat("lst2")
+	elif f == "scrog":
+		if int(tag) == 15 and pflanze.spanne_netz(float(plan.get("netz_hoch", 0.22)), 0.08): _tat("netz")
+		elif int(tag) == 29 and umgestellt < 0: _tat("netz2")
 
 func _giesse() -> void:
 	# Kokos hält weniger Wasser und will öfter etwas. Keimlinge bekommen nur kleine Mengen.

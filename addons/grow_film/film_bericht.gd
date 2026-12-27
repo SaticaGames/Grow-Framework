@@ -9,6 +9,8 @@ const HOCH := 1920.0
 @export var name_im_bild := "SATICA"
 ## Nummer des Berichts. Andere Nummer, anderer Grow
 @export var nummer := 1704
+## Thema, leer = Zufall. Zum Beispiel lst, scrog, hitze, feucht
+@export var thema := ""
 ## Sekunden für eine Woche, in der etwas passiert
 @export_range(1.0, 5.0, 0.1) var ereignis_sekunden := 2.4
 ## Sekunden für eine ruhige Woche
@@ -21,7 +23,8 @@ var plan := {}
 var bericht := GrowBericht.new()
 var kammer := ProgKammer.new()
 var lauf: GrowLauf
-var ohne := -1.0           # Ertrag ohne den größten Fehler, -1 = es gab keinen
+var ohne := -1.0           # Ertrag ohne den größten Fehler oder ohne die Technik, -1 = es gab keinen
+var ohne_hoch := 0         # und wie hoch sie dann geworden wäre, cm
 var _hoehen := PackedFloat32Array()
 var _woche := {}
 var _bogen: Texture2D       # muss behalten werden, sonst ist es beim Malen schon weg
@@ -40,7 +43,7 @@ func _ready() -> void:
 	GrowZeit.laeuft = false
 	GrowBild.ruhig = true
 	GrowBild.fein = true
-	if plan.is_empty(): plan = GrowBericht.wuerfle(nummer)
+	if plan.is_empty(): plan = GrowBericht.wuerfle(nummer) if thema == "" else GrowBericht.thema(thema, nummer)
 	bericht.fange_an(plan)
 	# Erst einmal ganz durchrechnen: Der Film muss vorher wissen, wie es ausgeht.
 	if von_hand: await _rechne_in_ruhe()
@@ -79,8 +82,11 @@ func _rechne() -> void:
 		_hoehen.append(l.hoehe())
 	l.free()
 	# Derselbe Grow ohne den größten Fehler: Das zeigt, was er gekostet hat.
-	var hf := bericht.hauptfehler()
-	if not hf.is_empty(): ohne = GrowBericht.rechne(self, GrowBericht.ohne(plan, hf.id)).ende.gramm
+	var q := bericht.gegenprobe()
+	if q.is_empty(): return
+	var g := GrowBericht.rechne(self, q)
+	ohne = g.ende.gramm
+	ohne_hoch = g.ende.hoehe
 
 # Dasselbe in Häppchen, damit das Programm bedienbar bleibt.
 func _rechne_in_ruhe() -> void:
@@ -89,11 +95,12 @@ func _rechne_in_ruhe() -> void:
 		return bericht.merke(x))
 	if l == null: return
 	l.free()
-	var hf := bericht.hauptfehler()
-	if hf.is_empty(): return
-	l = await GrowLauf.laufe(self, self, GrowBericht.ohne(plan, hf.id))
+	var q := bericht.gegenprobe()
+	if q.is_empty(): return
+	l = await GrowLauf.laufe(self, self, q)
 	if l == null: return
 	ohne = l.gramm()
+	ohne_hoch = roundi(l.hoehe() * 100.0)
 	l.free()
 
 # Wochen mit einem Ereignis bekommen Zeit zum Lesen, ruhige laufen schnell durch.
@@ -104,7 +111,7 @@ func _plan_zeiten() -> void:
 	var ab := 0
 	for w in bericht.wochen:
 		var bis := mini(_hoehen.size(), int(w.woche) * 168)
-		var wichtig := String(w.was).begins_with("an:") or String(w.was).begins_with("aus:")
+		var wichtig: bool = String(w.was).begins_with("an:") or String(w.was).begins_with("aus:") or w.was in ["lst", "lst2", "netz", "netz2", "netz_voll"]
 		var d := ereignis_sekunden if wichtig else (1.6 if w.woche == 1 or w.was in ["bluete_start", "toppen"] else ruhig_sekunden)
 		var n := maxi(1, roundi(d * FPS))
 		w["ab"] = T.wuchs + _stunde_bei.size() / FPS
@@ -215,8 +222,11 @@ func _male() -> void:
 # Der Haken nennt das Thema, keine Pointe.
 const TITEL := {"zuviel_wasser": "Zu viel gegossen", "durst": "Zu wenig gegossen", "zuviel_duenger": "Zu viel Dünger", "zuwenig_duenger": "Zu wenig Dünger", "hitze": "Zu heiß im Zelt", "dunkel": "Zu wenig Licht", "feucht": "Zu feuchte Luft",
 	"spinnmilben": "Spinnmilben", "blattlaeuse": "Blattläuse", "thripse": "Thripse", "trauermuecken": "Trauermücken", "mehltau": "Mehltau", "ph": "Falscher pH-Wert"}
+const TECHNIK := {"lst": ["LST: runterbinden", "So wächst sie danach weiter."], "scrog": ["Scrog: ein Netz, eine Pflanze", "So füllt sie die ganze Fläche."]}
+func _technik() -> String: return plan.get("form", "")
 func _haken() -> PackedStringArray:
 	if haken != "": return PackedStringArray([haken, ""])
+	if _technik() != "": return PackedStringArray(TECHNIK[_technik()])
 	var f := bericht.hauptfehler()
 	if f.is_empty(): return PackedStringArray(["Vom Samen zur Ernte", "%d Tage im Zeitraffer" % bericht.ende.tage])
 	return PackedStringArray([TITEL[f.id], "Das passiert mit der Pflanze."])
@@ -280,11 +290,14 @@ func _erntet(t: float) -> void:
 		_text("Ernte nach %d Tagen" % e.tage, B / 2, 300, 92, PAPIER, 1, 14)
 		var hoch := clampf(s / 1.1, 0.0, 1.0)
 		_text("%d g" % roundi(e.gramm * (1.0 - pow(1.0 - hoch, 3.0))), B / 2, 520, 240, GELB, 1, 20)
-		_text("getrocknet, je Pflanze", B / 2, 590, 56, LEISE, 1, 10)
+		_text("getrocknet, je Pflanze" if _technik() == "" else "getrocknet, %d cm hoch statt %d cm" % [e.hoehe, ohne_hoch], B / 2, 590, 56, LEISE, 1, 10)
 	if s > 1.3 + _halt() * 0.4:
 		s -= _halt() * 0.4
 		var l := [["Dieser Grow", e.gramm, GELB], ["Üblich in Deutschland", 35.0, BLAU]]
-		if ohne > float(e.gramm) + 1.0: l.insert(1, ["Ohne den Fehler", ohne, Color("8fcf6d")])
+		if _technik() != "":
+			l[0][0] = "Mit LST" if _technik() == "lst" else "Mit Netz"
+			l.insert(1, ["Frei gewachsen", ohne, Color("8fcf6d")])
+		elif ohne > float(e.gramm) + 1.0: l.insert(1, ["Ohne den Fehler", ohne, Color("8fcf6d")])
 		var gr := 1.0
 		for x in l: gr = maxf(gr, x[1])
 		for i in l.size():
@@ -306,6 +319,8 @@ const SUCHE := {"zuviel_wasser": "Cannabis überwässert? Daran erkennst du es, 
 	"zuwenig_duenger": "Gelbe Blätter unten an der Cannabispflanze: Stickstoffmangel erkennen.", "hitze": "Zu heiß im Growzelt: Was Hitze mit der Cannabispflanze macht.", "dunkel": "Cannabispflanze zu lang und dünn? Meist fehlt Licht.", "feucht": "Schimmel in der Cannabisblüte: Welche Luftfeuchtigkeit richtig ist.",
 	"spinnmilben": "Spinnmilben an Cannabis erkennen und bekämpfen.", "blattlaeuse": "Blattläuse an Cannabis erkennen und loswerden.", "thripse": "Thripse an Cannabis: silbrige Blätter erkennen.", "trauermuecken": "Trauermücken im Growzelt: Woher sie kommen und was hilft.", "mehltau": "Weißer Belag auf Cannabisblättern: Mehltau erkennen."}
 func _lehre() -> Array:
+	if _technik() == "lst": return ["Biegen, solange es weich ist.", "Nach zwei Wochen ist es Holz."]
+	if _technik() == "scrog": return ["Erst das Netz füllen.", "Dann auf Blüte umstellen."]
 	var f := bericht.hauptfehler()
 	return LEHRE[f.id] if not f.is_empty() else ["Gleichmäßig gießen und düngen.", "Mehr braucht sie nicht."]
 
@@ -325,14 +340,14 @@ func _texte() -> void:
 	var z := PackedStringArray(["INFOS IM BILD (Gesamtlänge %s Sekunden)" % zahl(gesamt), "Das sind nur die Fakten, die im Bild stehen. Kommentare machst du selbst dazu. Die Zeit sagt, wann der Text erscheint.", ""])
 	z.append("%s s   %s. %s" % [zahl(0.0, 1).lpad(5), h[0], h[1]])
 	for x in _saetze: z.append("%s s   %s" % [zahl(x.ab, 1).lpad(5), x.satz])
-	z.append("%s s   %s" % [zahl(T.ernte, 1).lpad(5), "An Tag %d ist sie eingegangen.%s" % [e.tage, " Ohne den Fehler wären es etwa %d Gramm gewesen." % roundi(ohne) if ohne > 1.0 else ""] if e.wie == "tot" else "Nach %d Tagen: %d Gramm.%s Üblich sind in Deutschland etwa 35 je Pflanze." % [e.tage, roundi(e.gramm), " Ohne den Fehler wären es %d gewesen." % roundi(ohne) if ohne > e.gramm + 1.0 else ""]])
+	z.append("%s s   %s" % [zahl(T.ernte, 1).lpad(5), "An Tag %d ist sie eingegangen.%s" % [e.tage, " Ohne den Fehler wären es etwa %d Gramm gewesen." % roundi(ohne) if ohne > 1.0 else ""] if e.wie == "tot" else "Nach %d Tagen: %d Gramm.%s Üblich sind in Deutschland etwa 35 je Pflanze." % [e.tage, roundi(e.gramm), " Frei gewachsen wären es %d Gramm bei %d statt %d cm Höhe." % [roundi(ohne), ohne_hoch, e.hoehe] if _technik() != "" else (" Ohne den Fehler wären es %d gewesen." % roundi(ohne) if ohne > e.gramm + 1.0 else "")]])
 	z.append("%s s   %s %s" % [zahl(T.fazit, 1).lpad(5), l[0], l[1]])
-	var thema: String = SUCHE[f.id] if not f.is_empty() else "Cannabis anbauen, Woche für Woche: Was kommt raus?"
+	var thema: String = {"lst": "LST bei Cannabis: So wächst die Pflanze weiter, wenn du sie runterbindest.", "scrog": "Scrog bei Cannabis: So füllt eine einzige Pflanze das ganze Netz."}[_technik()] if _technik() != "" else SUCHE[f.id] if not f.is_empty() else "Cannabis anbauen, Woche für Woche: Was kommt raus?"
 	z.append_array(["", "", "BESCHREIBUNG (zum Kopieren)", "", thema, "",
 		"Die Pflanze im Video ist gerechnet: Licht, Wasser, Nährstoffe und Klima bestimmen Stunde für Stunde, wie sie wächst. %s ist eine erfundene Figur." % wer, "",
 		"Was du mitnehmen kannst: %s %s" % [l[0], l[1]], "",
 		"Vergleichszahl: Hobbygrower in Deutschland ernten drinnen mit Lampe im Mittel 35 g getrocknet je Pflanze (Median, Hochschule Geisenheim 2025, 159 Befragte, nicht repräsentativ).", "",
-		"Welcher Fehler ist dir beim ersten Mal passiert?", "", "#cannabis #homegrow #eigenanbau #growtagebuch #pflanzenwissen", "", "",
+		"Welcher Fehler ist dir beim ersten Mal passiert?" if _technik() == "" else "Bindest du runter oder lässt du sie frei wachsen?", "", "#cannabis #homegrow #eigenanbau #growtagebuch #pflanzenwissen", "", "",
 		"TEXT FÜR DAS TITELBILD", h[0] + ". " + h[1], "", "",
 		"ALT-TEXT", "Pixel-Animation: %s baut eine Cannabispflanze an. Zeitraffer über %d Wochen mit Sprechblasen, am Ende das Ergebnis." % [wer, bericht.wochen.size()], "", "",
 		"VOR DEM POSTEN", "- „Simulierter Grow“ muss im Bild bleiben, sonst halten es Leute für echt.", "- Im Post nichts verkaufen und keine Shops verlinken.", "- In Deutschland sind drei Pflanzen je Erwachsenem und 50 g zu Hause erlaubt."])
