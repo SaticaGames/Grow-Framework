@@ -3,7 +3,7 @@ extends ProgBlick
 # Soll ich ...? Frage antippen, ein paar Angaben, klare Antwort mit Grund.
 var _k: Container
 var _id := ""
-const FARBE := {"ja": GRUEN, "warte": GELB, "nein": ROT, "egal": BLAU}
+var FARBE := {"ja": GRUEN, "warte": GELB, "nein": ROT, "egal": BLAU}
 
 func baue() -> void:
 	add_child(kopf("Soll ich ...?"))

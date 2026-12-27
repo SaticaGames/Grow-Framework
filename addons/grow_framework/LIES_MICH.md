@@ -1,4 +1,4 @@
-# Grow Framework 4.3
+# Grow Framework 4.3.1
 
 Anbau, Zucht und Haschisch als Addon für Godot 4.3 oder neuer. Es braucht nichts aus einem
 anderen Spiel. Die Recherche dahinter steht in `PFLANZE.md`.

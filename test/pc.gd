@@ -77,5 +77,19 @@ func _ready() -> void:
 		await _groesse(405, 720)
 		await _groesse(1600, 900)
 	pr("Mehrmals umgestellt", ProgBlick.breit and g._links.visible)
+	# Aussehen wechseln: gleiche Daten, gleiche Pflanze, alle Seiten noch da
+	var z: ProgPflanze = g.seiten.pflanze
+	for i in 24 * 20: z.sim.stunde()
+	var alt := [z.sim.pflanze.get_instance_id(), z.sim.tag]
+	for id in ["tag", "geraet", "nacht"]:
+		g.zeige("tagebuch")
+		tb = g.seiten.tagebuch
+		tb.stil_gewaehlt.emit(id)
+		await _warte(8)
+		z = g.seiten.pflanze
+		pr("Aussehen " + id, ProgAussehen.jetzt == id and g.seiten.size() == 11 and g._pflanzen.get_child_count() == 2 and ProgBlick.GRUND == Color(ProgAussehen.STILE[id].GRUND))
+		pr("Pflanze im Zelt bleibt", z.sim.pflanze.get_instance_id() == alt[0] and z.sim.tag >= alt[1] and z.sim.is_inside_tree(), "Tag %.1f" % z.sim.tag)
+		for x in g.seiten: g.zeige(x); await _warte(2)
+		for i in 24: z.sim.stunde()
 	print("==== %d Fehler ====" % schlecht)
 	get_tree().quit(1 if schlecht > 0 else 0)

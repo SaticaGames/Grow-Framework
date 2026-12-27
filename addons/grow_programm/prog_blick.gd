@@ -3,16 +3,27 @@ extends VBoxContainer
 # Grundlage für jede Seite im Programm: Farben, Knöpfe, Regler, Kästen, Kurven.
 
 # Farben und Maße stehen in ProgAussehen, hier nur kurze Namen dafür.
-const GRUND := ProgAussehen.GRUND
-const FELD := ProgAussehen.FELD
-const FELD2 := ProgAussehen.FELD2
-const PAPIER := ProgAussehen.PAPIER
-const LEISE := ProgAussehen.LEISE
-const GELB := ProgAussehen.GELB
-const BLAU := ProgAussehen.BLAU
-const ROT := ProgAussehen.ROT
-const GRUEN := ProgAussehen.GRUEN
-const STUFE := [GRUEN, PAPIER, GELB, ROT]
+static var GRUND := ProgAussehen.GRUND
+static var FELD := ProgAussehen.FELD
+static var FELD2 := ProgAussehen.FELD2
+static var PAPIER := ProgAussehen.PAPIER
+static var LEISE := ProgAussehen.LEISE
+static var GELB := ProgAussehen.GELB
+static var BLAU := ProgAussehen.BLAU
+static var ROT := ProgAussehen.ROT
+static var GRUEN := ProgAussehen.GRUEN
+static var STUFE := [GRUEN, PAPIER, GELB, ROT]
+static func hole_farben() -> void:
+	GRUND = ProgAussehen.GRUND
+	FELD = ProgAussehen.FELD
+	FELD2 = ProgAussehen.FELD2
+	PAPIER = ProgAussehen.PAPIER
+	LEISE = ProgAussehen.LEISE
+	GELB = ProgAussehen.GELB
+	BLAU = ProgAussehen.BLAU
+	ROT = ProgAussehen.ROT
+	GRUEN = ProgAussehen.GRUEN
+	STUFE = [GRUEN, PAPIER, GELB, ROT]
 
 # Querformat, also PC oder Tablet. Setzt programm.gd.
 static var breit := false
@@ -98,13 +109,18 @@ func kasten(ziel: Node, titel := "", f := FELD) -> VBoxContainer:
 	ziel.add_child(p)
 	var v := stil.stapel(10)
 	p.add_child(v)
-	if titel != "": v.add_child(stil.text(titel, PAPIER, ProgAussehen.KASTENTITEL))
+	if titel != "":
+		var band := PanelContainer.new()
+		band.add_theme_stylebox_override("panel", ProgAussehen.kopfband())
+		band.add_child(stil.text(titel, ProgAussehen.KOPF_SCHRIFT, ProgAussehen.KASTENTITEL))
+		v.add_child(band)
 	return v
 
 func knopf(ziel: Node, t: String, tu: Callable, art := "still") -> Button:
 	var b := stil.knopf(t, tu, art, 0)
 	_hoehe(b, ProgAussehen.H_KNOPF)
-	for z in ["normal", "hover", "pressed"]: b.add_theme_stylebox_override(z, ProgAussehen.knopf(art in ["handeln", "gewaehlt"], z))
+	for z in ["normal", "hover", "pressed"]: b.add_theme_stylebox_override(z, ProgAussehen.knopf_art(art, z))
+	for z in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color"]: b.add_theme_color_override(z, ProgAussehen.schrift_art(art))
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.autowrap_mode = TextServer.AUTOWRAP_WORD
 	# Beim Bauen im Verborgenen ist er noch schmal und merkt sich eine viel zu große Höhe.

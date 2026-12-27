@@ -7,7 +7,7 @@ var _liste: Container
 var _links: Container      # am PC: Suche und Gebiete
 var _gebiet_jetzt := ""
 var _gebiet_knoepfe := {}
-const FARBE := {"gemessen": GRUEN, "fachwissen": BLAU, "praxis": GELB, "offen": ROT}
+var FARBE := {"gemessen": GRUEN, "fachwissen": BLAU, "praxis": GELB, "offen": ROT}
 
 func baue() -> void:
 	add_child(kopf("Wissen"))

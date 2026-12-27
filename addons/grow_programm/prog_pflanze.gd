@@ -4,7 +4,7 @@ extends ProgBlick
 
 const SORTEN := ["white_widow", "super_lemon_haze", "the_church", "great_white_shark", "super_bud", "spree_kush", "hinterhof_haze", "kesselkraut", "beldia"]
 const REITER := [["zustand", "Zustand"], ["steuern", "Steuern"], ["anteil", "Blatt und Blüte"], ["duft", "Duft"], ["tiere", "Schädlinge"], ["verlauf", "Verlauf"]]
-var sim := ProgSim.new()
+var sim: ProgSim = null
 var kammer := ProgKammer.new()
 var bild := TextureRect.new()
 var tempo := 0.0             # Pflanzentage je Sekunde
@@ -26,7 +26,17 @@ var _sorte := "white_widow"
 var _substrat := "erde"
 var _topf := 11.0
 
+# Beim Wechsel des Aussehens zieht die Pflanze mit um: abgeben() auf der alten Seite, dann baut die neue sie ein.
+static var _umzug := {}
+func abgeben() -> void:
+	for v in sim.ereignis.get_connections(): sim.ereignis.disconnect(v.callable)
+	sim.get_parent().remove_child(sim)
+	_umzug = {"sim": sim, "tempo": tempo, "sorte": _sorte, "substrat": _substrat, "topf": _topf, "jetzt": _jetzt, "gewarnt": _gewarnt, "probe": _probe}
+
 func baue() -> void:
+	var u := _umzug
+	_umzug = {}
+	sim = u.sim if u else ProgSim.new()
 	kammer.baue(270, 230)
 	add_child(kammer)
 	kammer.stelle_hinein(sim)
@@ -52,17 +62,17 @@ func baue() -> void:
 	links.size_flags_stretch_ratio = 0.42
 	rechts.size_flags_stretch_ratio = 0.58
 	bild.resized.connect(func(): kammer.size = Vector2i(maxi(120, int(bild.size.x / 1.5)), maxi(120, int(bild.size.y / 1.5))))
-	_oben = stil.text("", PAPIER, ProgAussehen.ERGEBNIS)
+	_oben = stil.text("", Color("fff6ea"), ProgAussehen.ERGEBNIS)
 	_oben.position = Vector2(14, 8)
-	_oben.add_theme_color_override("font_outline_color", GRUND)
+	_oben.add_theme_color_override("font_outline_color", Color("10131c"))
 	_oben.add_theme_constant_override("outline_size", 10)
 	_oben.autowrap_mode = TextServer.AUTOWRAP_OFF
 	bild.add_child(_oben)
-	_unten = stil.text("", GELB, ProgAussehen.TEXT)
+	_unten = stil.text("", Color("ffcf3f"), ProgAussehen.TEXT)
 	_unten.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	_unten.offset_left = 14; _unten.offset_right = -14; _unten.offset_top = -72; _unten.offset_bottom = -8
 	_unten.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
-	_unten.add_theme_color_override("font_outline_color", GRUND)
+	_unten.add_theme_color_override("font_outline_color", Color("10131c"))
 	_unten.add_theme_constant_override("outline_size", 10)
 	bild.add_child(_unten)
 	_tempo_reihe = auswahl(links, [[0.0, "Pause"], [0.5, "Langsam"], [3.0, "Schnell"], [12.0, "Turbo"]], 0.0, func(x): tempo = x, 4)
@@ -75,7 +85,13 @@ func baue() -> void:
 	umbau()
 	get_viewport().size_changed.connect(umbau, CONNECT_DEFERRED)
 	sim.ereignis.connect(func(t, st): if st >= 2: _meldung = "Tag %d: %s" % [int(sim.tag), t])
-	neue_pflanze("white_widow")
+	if not u:
+		neue_pflanze("white_widow")
+		return
+	_sorte = u.sorte; _substrat = u.substrat; _topf = u.topf; _gewarnt = u.gewarnt; _probe = u.probe
+	tempo = u.tempo
+	for i in 4: _faerbe(_tempo_reihe.get_child(i), i == [0.0, 0.5, 3.0, 12.0].find(tempo))
+	zeige(u.jetzt)
 
 # Am PC füllt die Pflanze die linke Hälfte, die Reiter stehen in einer Reihe.
 func umbau() -> void:

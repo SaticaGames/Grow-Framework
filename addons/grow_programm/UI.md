@@ -13,7 +13,7 @@ Für alle, die das Aussehen vom Grow-Programm gestalten. Die Anordnung steht, da
 | `prog_*.gd` (Seiten) | Was wo steht | Nein |
 | `grow_*.gd` | Modell, Wissen, Zahlen | Nein |
 
-In den Seiten steht keine Farbe und keine Schriftgröße. Alles kommt aus `ProgAussehen`.
+In den Seiten steht (außer der Schrift über dem 3D-Bild) keine Farbe und keine Schriftgröße. Alles kommt aus `ProgAussehen`.
 Die Namen dort bleiben, die Werte sind frei. Neue Werte und Funktionen sind erlaubt.
 
 ## So ist der PC aufgebaut
@@ -43,14 +43,21 @@ Die Namen dort bleiben, die Werte sind frei. Neue Werte und Funktionen sind erla
 | Grow-Berichte | Balduin, Aufbau, Ernte | Wochen |
 | Versuch, Zucht | Einstellungen | Ergebnis |
 
-## Was die Farben bedeuten
+## Stile
 
-- `GELB`: gewählt, der eine wichtigste Knopf, das Ergebnis.
-- `ROT`: dringend oder Fehler. `GRUEN`: gut oder erledigt. `BLAU`: Vergleichswert.
+In der Übersicht unten wählt man das Aussehen: `nacht` (Standard), `tag` oder `geraet`. Alle drei stehen in
+`ProgAussehen.STILE`. Ein weiterer Stil ist ein weiterer Eintrag mit denselben Namen, der Knopf dafür kommt
+von selbst. Gespeichert wird die Wahl in `user://programm.json` unter `stil`.
+
+Beim Wechsel baut `programm.gd` alle Seiten mit denselben Daten neu auf. Die Pflanze im Zelt zieht um
+(`ProgPflanze.abgeben`). Farben sind deshalb `static var`: In Seiten nie eine Farbe in `const` festhalten.
+
+- `GELB`: Ergebnis, bald fällig. `ROT`: dringend oder Fehler. `GRUEN`: gut oder erledigt. `BLAU`: Vergleichswert.
+  Diese vier sind Schriftfarben und brauchen auf `GRUND` und `FELD` mindestens 4,5 zu 1.
 - `LEISE`: Nebentext und Quellen.
+- `WICHTIG`: der wichtigste Knopf, er ragt heraus. `WAHL`: gewählt, eingedrückt.
 - `K_BLUETE`, `K_BLATT`, `K_STIEL`: in Kurven und Anteilen überall gleich.
-
-Neue Farben sind frei, die Bedeutung bleibt. Text braucht mindestens 4,5 zu 1 Kontrast.
+- `BILDER`: die Symbole der Leisten als 12 x 12 Pixel, `#` ist gesetzt.
 
 ## Regeln
 
@@ -68,6 +75,7 @@ Neue Farben sind frei, die Bedeutung bleibt. Text braucht mindestens 4,5 zu 1 Ko
     godot --resolution 1600x900 test/bilder_pc.tscn -- zelt  # nur eine Gruppe
     godot --resolution 540x960 test/bilder.tscn              # Handy, nach /tmp/b
     godot --headless test/pc.tscn                            # muss mit 0 Fehler enden
+    godot --resolution 1600x900 test/stil.tscn               # wechselt den Stil per Klick, Bilder nach /tmp/s
 
 Gruppen: `tagebuch hilfe wissen rechner zelt labor`.
 

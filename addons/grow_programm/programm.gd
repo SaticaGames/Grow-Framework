@@ -25,13 +25,44 @@ var _mappen_reihen := []
 
 func _ready() -> void:
 	randomize()
-	GrowStil.setze(ProgBlick.mache_stil())
 	_fenster()
 	var w := get_window()
 	w.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
 	w.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
-	ProgBlick.breit = _passt_pc()
 	set_anchors_preset(Control.PRESET_FULL_RECT)
+	var d := _lies()
+	ProgAussehen.setze(str(d.get("stil", "")))
+	_baue(d)
+	# Erst danach: Mitten im Umschalten würde Godot die Schrift mit dem alten Maßstab malen, also unscharf.
+	get_viewport().size_changed.connect(_richte, CONNECT_DEFERRED)
+
+# Anderes Aussehen: alles abbauen und mit denselben Daten neu aufbauen. Die Pflanze im Zelt bleibt.
+func wechsle_stil(id: String) -> void:
+	var d: Dictionary = JSON.parse_string(JSON.stringify(_alles()))
+	var hoehe: int = rollen.tagebuch.scroll_vertical
+	var darf := _bereit
+	_bereit = false
+	seiten.pflanze.abgeben()
+	for k in get_children():
+		remove_child(k)
+		k.queue_free()
+	for x in [seiten, rollen, knoepfe, eintraege, _raender, _mappen_reihen, _reiter, _mappe, _unter]: x.clear()
+	jetzt = ""
+	_teil = ""
+	_finger = Vector2.INF
+	_schwung = 0.0
+	ProgAussehen.setze(id)
+	_baue(d)
+	_bereit = darf
+	if _bereit: _sichere()
+	# Wieder dort stehen, wo der Knopf war. Die Kästen brauchen dafür erst ihre Höhe.
+	for i in 3: await get_tree().process_frame
+	rollen.tagebuch.scroll_vertical = hoehe
+
+func _baue(d: Dictionary) -> void:
+	GrowStil.setze(ProgBlick.mache_stil())
+	RenderingServer.set_default_clear_color(ProgAussehen.GRUND)
+	ProgBlick.breit = _passt_pc()
 	var grund := ColorRect.new()
 	grund.color = ProgBlick.GRUND
 	grund.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -58,6 +89,8 @@ func _ready() -> void:
 		var b := GrowStil.an().knopf(x[1], func(): zeige(id), "still", 60)
 		b.add_theme_font_size_override("font_size", ProgAussehen.KLEIN)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_gitter.add_child(b)
 		knoepfe[id] = b
 		var rand := MarginContainer.new()
@@ -116,10 +149,9 @@ func _ready() -> void:
 	for x in ["diagnose", "bericht", "harzbuch"]: seiten[x].geaendert.connect(func():
 		_fuelle_pflanzen()
 		if _bereit: _sichere())
-	_hole()
+	seiten.tagebuch.stil_gewaehlt.connect(wechsle_stil)
+	_verteile(d)
 	_bereit = true
-	# Erst danach: Mitten im Umschalten würde Godot die Schrift mit dem alten Maßstab malen, also unscharf.
-	get_viewport().size_changed.connect(_richte, CONNECT_DEFERRED)
 	_richte()
 	zeige("tagebuch")
 
@@ -169,7 +201,7 @@ func _seitenleiste() -> void:
 	var v := GrowStil.an().stapel(2)
 	_links.add_child(GrowStil.an().rolle(v))
 	for g in GRUPPEN:
-		var t := GrowStil.an().text(g[0], ProgBlick.LEISE, ProgAussehen.KLEIN, false, false)
+		var t := GrowStil.an().text(g[0], ProgAussehen.LEISTE_LEISE, ProgAussehen.KLEIN, false, false)
 		var r := MarginContainer.new()
 		r.add_theme_constant_override("margin_left", 14)
 		r.add_theme_constant_override("margin_top", 6 if v.get_child_count() == 0 else 16)
@@ -182,6 +214,8 @@ func _seitenleiste() -> void:
 					zeige(id)
 					seiten.tagebuch.liste()
 				else: zeige(id))
+			eintraege[id].set_meta("bild", id)
+			eintraege[id].add_theme_constant_override("h_separation", 12)
 		if g[0] == GRUPPEN[0][0]:
 			_pflanzen = GrowStil.an().stapel(2)
 			v.add_child(_pflanzen)
@@ -196,7 +230,8 @@ func _eintrag(ziel: Node, t: String, tu: Callable) -> Button:
 	return b
 func _faerbe_eintrag(b: Button, an: bool) -> void:
 	for z in ["normal", "hover", "pressed"]: b.add_theme_stylebox_override(z, ProgAussehen.eintrag(an, z))
-	var f: Color = ProgAussehen.knopf_schrift(an) if an else b.get_meta("farbe", ProgBlick.PAPIER)
+	var f: Color = ProgAussehen.WAHL_LEISTE_SCHRIFT if an else b.get_meta("farbe", ProgAussehen.LEISTE_SCHRIFT)
+	if b.has_meta("bild"): b.icon = ProgAussehen.bild(b.get_meta("bild"), f)
 	for z in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color"]: b.add_theme_color_override(z, f)
 
 # Die lebenden Pflanzen direkt in der Leiste. Farbe zeigt, wie eilig heute etwas ist.
@@ -212,7 +247,7 @@ func _fuelle_pflanzen() -> void:
 			zeige("tagebuch")
 			seiten.tagebuch.zeige(id))
 		b.set_meta("id", id)
-		b.set_meta("farbe", [ProgBlick.PAPIER, ProgBlick.PAPIER, ProgBlick.GELB, ProgBlick.ROT][clampi(l[0][0] if not l.is_empty() else 0, 0, 3)])
+		b.set_meta("farbe", [ProgAussehen.LEISTE_SCHRIFT, ProgAussehen.LEISTE_SCHRIFT, ProgAussehen.WAHL_LEISTE, ProgAussehen.LEISTE_EILIG][clampi(l[0][0] if not l.is_empty() else 0, 0, 3)])
 	_markiere()
 
 func _markiere() -> void:
@@ -267,7 +302,13 @@ func zeige(id: String) -> void:
 	seiten[teil].visible = true
 	rollen[platz].visible = true
 	seiten[teil].auf()
-	for x in knoepfe: seiten[teil]._faerbe(knoepfe[x], x == platz, 2)
+	for x in knoepfe:
+		_faerbe_eintrag(knoepfe[x], x == platz)
+		for z in ["normal", "hover", "pressed"]:
+			var s: StyleBox = knoepfe[x].get_theme_stylebox(z)
+			s.content_margin_left = 2
+			s.content_margin_right = 2
+		knoepfe[x].icon = ProgAussehen.bild(x, knoepfe[x].get_theme_color("font_color"))
 	for x in _reiter: seiten[teil]._faerbe(_reiter[x], x == teil, 2)
 	_markiere()
 
@@ -328,14 +369,20 @@ func _auf_regler(o: Vector2) -> bool:
 		if s.is_visible_in_tree() and s.get_global_rect().has_point(o): return true
 	return false
 
+func _alles() -> Dictionary:
+	return {"stil": ProgAussehen.jetzt, "zucht": seiten.zucht.sichern(), "tagebuch": seiten.tagebuch.buch.speichern(), "harz": seiten.harzbuch.harz.speichern(), "grows": seiten.bericht.grows.speichern()}
+
 func _sichere() -> void:
 	var f := FileAccess.open(DATEI, FileAccess.WRITE)
-	if f: f.store_string(JSON.stringify({"zucht": seiten.zucht.sichern(), "tagebuch": seiten.tagebuch.buch.speichern(), "harz": seiten.harzbuch.harz.speichern(), "grows": seiten.bericht.grows.speichern()}))
+	if f: f.store_string(JSON.stringify(_alles()))
 
-func _hole() -> void:
-	if not FileAccess.file_exists(DATEI): return
+func _lies() -> Dictionary:
+	if not FileAccess.file_exists(DATEI): return {}
 	var d = JSON.parse_string(FileAccess.get_file_as_string(DATEI))
-	if not d is Dictionary: return
+	return d if d is Dictionary else {}
+
+func _verteile(d: Dictionary) -> void:
+	if d.is_empty(): return
 	if d.get("zucht") is Array: seiten.zucht.holen(d.zucht)
 	if d.get("tagebuch") is Array:
 		seiten.tagebuch.buch.laden(d.tagebuch)

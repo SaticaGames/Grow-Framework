@@ -3,22 +3,22 @@
 <head>
 <meta charset="utf-8">
 <title>Grow-Programm</title>
-<meta name="claude:search" content="Ein Cannabis-Programm in dunkler Pixel-Optik: Tagebuch für eigene Pflanzen mit Fotos und Hinweisen, was heute ansteht, Hilfe bei Pflanzenproblemen, Schätzung bis zur Ernte, Nachschlagewerk, Rechner, eine simulierte Pflanze im Zelt, Versuche und Zucht.">
+<meta name="claude:search" content="Ein Cannabis-Programm in Pixel-Optik: Tagebuch für eigene Pflanzen mit Fotos und Hinweisen, was heute ansteht, Hilfe bei Pflanzenproblemen, Schätzung bis zur Ernte, Nachschlagewerk, Rechner, eine simulierte Pflanze im Zelt, Versuche und Zucht.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <style>
-html,body{margin:0;height:100%;background:#121612;color:#f1eee2;font:18px/1.4 system-ui,sans-serif;overflow:hidden;touch-action:none}
+html,body{margin:0;height:100%;background:#161b52;color:#fff6ea;font:18px/1.4 system-ui,sans-serif;overflow:hidden;touch-action:none}
 canvas{display:block;position:fixed;inset:0;outline:none}
-#laden{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:18px;background:#121612;padding:24px;text-align:center}
+#laden{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:18px;background:#161b52;padding:24px;text-align:center}
 #laden b{font-size:32px;line-height:1.1}
-#bahn{width:min(320px,80vw);height:18px;background:#334034}
-#bahn i{display:block;height:100%;width:0;background:#ffc14d}
-#wort{color:#a3aa9f}
-#blatt{position:fixed;inset:0;display:none;flex-direction:column;gap:12px;background:#121612;padding:20px;box-sizing:border-box;touch-action:auto}
-#blatt p{margin:0;color:#a3aa9f}
-#blatt textarea{flex:1;background:#334034;color:#f1eee2;border:0;border-radius:0;padding:14px;font:16px/1.4 ui-monospace,monospace;resize:none}
+#bahn{width:min(320px,80vw);height:18px;background:#3a45a8}
+#bahn i{display:block;height:100%;width:0;background:#ffcf3f}
+#wort{color:#c0c6f2}
+#blatt{position:fixed;inset:0;display:none;flex-direction:column;gap:12px;background:#161b52;padding:20px;box-sizing:border-box;touch-action:auto}
+#blatt p{margin:0;color:#c0c6f2}
+#blatt textarea{flex:1;background:#3a45a8;color:#fff6ea;border:0;border-radius:0;padding:14px;font:16px/1.4 ui-monospace,monospace;resize:none}
 #blatt div{display:flex;gap:8px}
-#blatt button{flex:1;min-height:52px;border:0;border-radius:0;background:#334034;color:#f1eee2;font:18px system-ui,sans-serif}
-#blatt button.an{background:#ffc14d;color:#121612}
+#blatt button{flex:1;min-height:52px;border:0;border-radius:0;background:#3a45a8;color:#fff6ea;font:18px system-ui,sans-serif}
+#blatt button.an{background:#ffcf3f;color:#161b52}
 </style>
 </head>
 <body>
@@ -109,7 +109,7 @@ window.growTextDaten = '';
 }
 const wort = document.getElementById('wort'), balken = document.querySelector('#bahn i'), laden = document.getElementById('laden');
 const fehler = e => { laden.style.display = 'flex'; wort.textContent = 'Es startet nicht: ' + (e && e.message || e); };
-const engine = new Engine({ args: [], canvasResizePolicy: 2, executable: 'index', experimentalVK: true, fileSizes: { 'index.pck': 1198928, 'index.wasm': 35376909 }, focusCanvas: true, gdextensionLibs: [], unloadAfterInit: false });
+const engine = new Engine({ args: [], canvasResizePolicy: 2, executable: 'index', experimentalVK: true, fileSizes: { 'index.pck': 1209008, 'index.wasm': 35376909 }, focusCanvas: true, gdextensionLibs: [], unloadAfterInit: false });
 engine.startGame({ onProgress: (a, b) => { if (b > 0) { balken.style.width = Math.min(100, a / b * 100) + '%'; if (a >= b) wort.textContent = 'Startet gleich'; } } })
   .then(() => { laden.style.display = 'none'; }, fehler);
 }

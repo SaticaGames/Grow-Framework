@@ -52,6 +52,7 @@ func liste() -> void:
 	if not breit: knopf(_k, "Neue Pflanze", _neu, "handeln" if l.is_empty() else "still")
 	_fertige()
 	_sicherung()
+	_aussehen()
 
 func _fertige() -> void:
 	var f := buch.fertige().filter(func(p): return p.wie == "ernte")
@@ -72,6 +73,13 @@ func _fertige() -> void:
 	for p in tot:
 		var id := int(p.id)
 		knopf(k, "%s (eingegangen an Tag %d)" % [p.name, GrowTagebuch.alter(p) + 1], func(): zeige(id), "still")
+
+# --- Aussehen: programm.gd baut die Oberfläche danach neu auf ------------------------------------------
+signal stil_gewaehlt(id: String)
+func _aussehen() -> void:
+	var k := kasten(_k, "Aussehen")
+	auswahl(k, ProgAussehen.STILE.keys().map(func(x): return [x, ProgAussehen.STILE[x].name]), ProgAussehen.jetzt, func(x):
+		if x != ProgAussehen.jetzt: stil_gewaehlt.emit.call_deferred(x))
 
 # --- Sicherung: als Text kopieren und wieder einfügen ----------------------------------------------
 func _sicherung() -> void:
