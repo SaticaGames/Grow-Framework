@@ -8,16 +8,7 @@ const FARBE := {"gemessen": GRUEN, "fachwissen": BLAU, "praxis": GELB, "offen": 
 
 func baue() -> void:
 	add_child(kopf("Wissen"))
-	_feld = LineEdit.new()
-	_feld.placeholder_text = "Suchen, zum Beispiel: Milben, gelbe Blätter, VPD"
-	_feld.custom_minimum_size.y = 62
-	_feld.add_theme_font_override("font", stil.textschrift)
-	_feld.add_theme_font_size_override("font_size", 26)
-	_feld.add_theme_color_override("font_color", PAPIER)
-	_feld.add_theme_color_override("font_placeholder_color", LEISE)
-	for z in ["normal", "focus"]: _feld.add_theme_stylebox_override(z, stil.kasten(FELD, 16, 8))
-	_feld.text_changed.connect(func(t): _suche(t))
-	add_child(_feld)
+	_feld = eingabe(self, "Suchen, zum Beispiel: Milben, gelbe Blätter, VPD", "", func(t): _suche(t))
 	_liste = stil.stapel(12)
 	add_child(_liste)
 	_gebiete()

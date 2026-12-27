@@ -19,7 +19,7 @@ func baue() -> void:
 
 func _start() -> void:
 	d = GrowDiagnose.new()
-	leer(_k)
+	neu_von_oben(_k)
 	_k.add_child(text("Tipp an, was dir zuerst aufgefallen ist. Danach fragt das Programm gezielt nach.", LEISE))
 	for g in ERST:
 		var b := kasten(_k, g)
@@ -31,7 +31,7 @@ func _start() -> void:
 				_weiter())
 
 func _weiter() -> void:
-	leer(_k)
+	neu_von_oben(_k)
 	var f := "" if d.sicher() or d.gefragt() >= 14 else d.naechste_frage()
 	if f != "":
 		var b := kasten(_k, "", FELD)

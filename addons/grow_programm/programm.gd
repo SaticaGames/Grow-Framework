@@ -1,9 +1,11 @@
 class_name GrowProgramm
 extends Control
-# Das Grow-Programm: Simulation, Diagnose, Wissen, Rechner, Versuche und Zucht in einem.
+# Das Grow-Programm: Tagebuch, Hilfe, Wissen, Rechner, Simulation, Versuche und Zucht in einem.
 # Alles läuft auf dem Gerät. Keine KI, kein Internet, kein Konto.
 
-const SEITEN := [["pflanze", "Pflanze"], ["diagnose", "Diagnose"], ["wissen", "Wissen"], ["rechner", "Rechner"], ["versuch", "Versuch"], ["zucht", "Zucht"]]
+const SEITEN := [["tagebuch", "Tagebuch"], ["hilfe", "Hilfe"], ["wissen", "Wissen"], ["rechner", "Rechner"], ["pflanze", "Zelt"], ["labor", "Labor"]]
+# Seiten, die sich einen Platz in der Leiste teilen.
+const MAPPEN := {"hilfe": [["diagnose", "Was hat sie?"], ["reife", "Wie lange noch?"], ["rat", "Soll ich?"]], "labor": [["versuch", "Versuch"], ["zucht", "Zucht"]]}
 const DATEI := "user://programm.json"
 var seiten := {}
 var rollen := {}
@@ -38,7 +40,7 @@ func _ready() -> void:
 	_gitter.add_theme_constant_override("h_separation", 4)
 	_gitter.add_theme_constant_override("v_separation", 6)
 	leiste.add_child(_gitter)
-	var neu := {"pflanze": ProgPflanze, "diagnose": ProgDiagnose, "wissen": ProgWissen, "rechner": ProgRechner, "versuch": ProgVersuch, "zucht": ProgZucht}
+	var neu := {"tagebuch": ProgTagebuch, "reife": ProgReife, "rat": ProgRat, "pflanze": ProgPflanze, "diagnose": ProgDiagnose, "wissen": ProgWissen, "rechner": ProgRechner, "versuch": ProgVersuch, "zucht": ProgZucht}
 	for x in SEITEN:
 		var id: String = x[0]
 		var b := GrowStil.an().knopf(x[1], func(): zeige(id), "still", 60)
@@ -46,28 +48,55 @@ func _ready() -> void:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_gitter.add_child(b)
 		knoepfe[id] = b
-		var s: ProgBlick = neu[id].new()
 		var rand := MarginContainer.new()
 		for k in ["left", "right", "top", "bottom"]: rand.add_theme_constant_override("margin_" + k, 14)
-		rand.add_child(s)
 		var r := GrowStil.an().rolle(rand)
 		r.visible = false
 		r.scroll_deadzone = 1000000      # das Wischen macht _input, auch über Knöpfen
 		_platz.add_child(r)
-		s.baue()
-		seiten[id] = s
 		rollen[id] = r
+		var teile: Array = MAPPEN.get(id, [[id, x[1]]])
+		var v := GrowStil.an().stapel(12)
+		rand.add_child(v)
+		if teile.size() > 1:
+			var g := GridContainer.new()
+			g.columns = teile.size()
+			g.add_theme_constant_override("h_separation", 6)
+			v.add_child(g)
+			for t in teile:
+				var u: String = t[0]
+				var kn := GrowStil.an().knopf(t[1], func(): zeige(u), "still", 56)
+				kn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				g.add_child(kn)
+				_reiter[u] = kn
+		for t in teile:
+			var s: ProgBlick = neu[t[0]].new()
+			s.visible = teile.size() == 1
+			v.add_child(s)
+			s.baue()
+			seiten[t[0]] = s
+			_mappe[t[0]] = id
+		_unter[id] = teile[0][0]
 	seiten.zucht.behalten.connect(func(e):
 		seiten.pflanze.eigene.append(e)
 		if seiten.pflanze._jetzt == "steuern": seiten.pflanze.zeige("steuern")
 		if _bereit: _sichere())
+	seiten.tagebuch.geaendert.connect(func(): if _bereit: _sichere())
+	seiten.tagebuch.frage_reife.connect(func(p):
+		seiten.reife.fuer(p)
+		zeige("reife"))
+	seiten.tagebuch.frage_diagnose.connect(func(): zeige("diagnose"))
 	_hole()
 	_bereit = true
 	get_viewport().size_changed.connect(_richte)
 	_richte()
-	zeige("pflanze")
+	zeige("tagebuch")
 
 var _bereit := false
+var _reiter := {}      # Unterseite -> Knopf oben
+var _mappe := {}       # Unterseite -> Platz in der Leiste
+var _unter := {}       # Platz in der Leiste -> zuletzt gezeigte Unterseite
+var _teil := ""        # die gezeigte Unterseite
 var _gitter: GridContainer
 
 # Hochkant kommt die Leiste nach unten, quer nach links.
@@ -79,15 +108,25 @@ func _richte() -> void:
 	_gitter.columns = 6 if hoch else 1
 	_haupt.move_child(_haupt.get_child(0) if _haupt.get_child(0) != _platz else _haupt.get_child(1), 1 if hoch else 0)
 
+# id ist ein Platz in der Leiste (hilfe) oder eine Unterseite (reife).
 func zeige(id: String) -> void:
-	if jetzt == id: return
-	if jetzt != "":
+	var teil: String = _unter[id] if _unter.has(id) else id
+	var platz: String = _mappe[teil]
+	if _teil == teil: return
+	if _teil != "":
+		seiten[_teil].zu()
 		rollen[jetzt].visible = false
-		seiten[jetzt].zu()
-	jetzt = id
-	rollen[id].visible = true
-	seiten[id].auf()
-	for x in knoepfe: seiten[x]._faerbe(knoepfe[x], x == id, 2)
+		if MAPPEN.has(jetzt): seiten[_teil].visible = false
+	if platz != jetzt or MAPPEN.has(platz): rollen[platz].scroll_vertical = 0 if MAPPEN.has(platz) else rollen[platz].scroll_vertical
+	jetzt = platz
+	_teil = teil
+	_unter[platz] = teil
+	_schwung = 0.0
+	seiten[teil].visible = true
+	rollen[platz].visible = true
+	seiten[teil].auf()
+	for x in knoepfe: seiten[teil]._faerbe(knoepfe[x], x == platz, 2)
+	for x in _reiter: seiten[teil]._faerbe(_reiter[x], x == teil, 2)
 
 # --- Wischen wie auf dem Handy ----------------------------------------------------------
 # Auch wenn der Finger auf einem Knopf anfängt. Regler bleiben Regler.
@@ -136,9 +175,13 @@ func _auf_regler(o: Vector2) -> bool:
 
 func _sichere() -> void:
 	var f := FileAccess.open(DATEI, FileAccess.WRITE)
-	if f: f.store_string(JSON.stringify({"zucht": seiten.zucht.sichern()}))
+	if f: f.store_string(JSON.stringify({"zucht": seiten.zucht.sichern(), "tagebuch": seiten.tagebuch.buch.speichern()}))
 
 func _hole() -> void:
 	if not FileAccess.file_exists(DATEI): return
 	var d = JSON.parse_string(FileAccess.get_file_as_string(DATEI))
-	if d is Dictionary and d.get("zucht") is Array: seiten.zucht.holen(d.zucht)
+	if not d is Dictionary: return
+	if d.get("zucht") is Array: seiten.zucht.holen(d.zucht)
+	if d.get("tagebuch") is Array:
+		seiten.tagebuch.buch.laden(d.tagebuch)
+		seiten.tagebuch.liste()

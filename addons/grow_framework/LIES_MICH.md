@@ -1,7 +1,20 @@
-# Grow Framework 4.0
+# Grow Framework 4.1
 
 Anbau, Zucht und Haschisch als Addon für Godot 4.3 oder neuer. Es braucht nichts aus einem
 anderen Spiel. Die Recherche dahinter steht in `PFLANZE.md`.
+
+## Neu in 4.1
+
+Nur im Programm (`addons/grow_programm`), für Spiele ändert sich nichts. Grundlage waren Fragen von
+Growern auf GrowDiaries, im Hanf Magazin und in App-Beschreibungen. Reddit war nicht zugänglich.
+
+- **Tagebuch** (`GrowTagebuch`, `ProgTagebuch`): echte Pflanzen, was heute ansteht, Fotos, Vergleich,
+  Sicherung als Text. Bleibt auf dem Gerät.
+- **Wie lange noch?** (`GrowReife`): Spanne aus Kalender, Fäden und Harzköpfen.
+- **Soll ich ...?** (`GrowRat`): sieben Entscheidungen nach festen Regeln.
+- **Rechner** für Lampe und Ablaufwasser, 16 neue Einträge im Wissen.
+
+Übliche Höhen, Gießabstände und Zeiten im Tagebuch sind Erfahrungswerte, keine Messungen.
 
 ## Neu in 4.0
 

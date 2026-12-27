@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Grow-Programm</title>
+<meta name="claude:search" content="Ein Cannabis-Programm in dunkler Pixel-Optik: Tagebuch für eigene Pflanzen mit Fotos und Hinweisen, was heute ansteht, Hilfe bei Pflanzenproblemen, Schätzung bis zur Ernte, Nachschlagewerk, Rechner, eine simulierte Pflanze im Zelt, Versuche und Zucht.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<style>
+html,body{margin:0;height:100%;background:#121612;color:#f1eee2;font:18px/1.4 system-ui,sans-serif;overflow:hidden;touch-action:none}
+canvas{display:block;position:fixed;inset:0;outline:none}
+#laden{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:18px;background:#121612;padding:24px;text-align:center}
+#laden b{font-size:32px;line-height:1.1}
+#bahn{width:min(320px,80vw);height:18px;background:#334034}
+#bahn i{display:block;height:100%;width:0;background:#ffc14d}
+#wort{color:#a3aa9f}
+#blatt{position:fixed;inset:0;display:none;flex-direction:column;gap:12px;background:#121612;padding:20px;box-sizing:border-box;touch-action:auto}
+#blatt p{margin:0;color:#a3aa9f}
+#blatt textarea{flex:1;background:#334034;color:#f1eee2;border:0;border-radius:0;padding:14px;font:16px/1.4 ui-monospace,monospace;resize:none}
+#blatt div{display:flex;gap:8px}
+#blatt button{flex:1;min-height:52px;border:0;border-radius:0;background:#334034;color:#f1eee2;font:18px system-ui,sans-serif}
+#blatt button.an{background:#ffc14d;color:#121612}
+</style>
+</head>
+<body>
+<canvas id="canvas" tabindex="-1">Dein Browser kann das Programm nicht anzeigen.</canvas>
+<div id="laden"><b>Grow-Programm</b><div id="bahn"><i></i></div><div id="wort">Lädt, etwa 36 MB</div></div>
+<div id="blatt"><p id="blattwort"></p><textarea id="blatttext" autocapitalize="off" spellcheck="false" aria-label="Sicherung"></textarea><div><button id="blattzu">Schließen</button><button id="blattan" class="an"></button></div></div>
+<script src="index.js"></script>
+<script>
+{
+// Der Motor ist größer als eine einzelne Datei hier sein darf. Er liegt in zwei Teilen und wird beim Laden zusammengesetzt.
+const echt = window.fetch.bind(window), teile = ['motor-0.bin', 'motor-1.bin'];
+window.fetch = (u, o) => {
+  if (!String(u.url || u).endsWith('index.wasm')) return echt(u, o);
+  let n = 0, leser = null;
+  const strom = new ReadableStream({ async pull(c) {
+    for (;;) {
+      if (!leser) {
+        if (n >= teile.length) { c.close(); return; }
+        const r = await echt(teile[n++]);
+        if (!r.ok) throw new Error('Teil ' + n + ' fehlt (' + r.status + ')');
+        leser = r.body.getReader();
+      }
+      const { done, value } = await leser.read();
+      if (done) { leser = null; continue; }
+      c.enqueue(value); return;
+    }
+  } });
+  return Promise.resolve(new Response(strom, { headers: { 'Content-Type': 'application/wasm' } }));
+};
+// Foto fürs Tagebuch: auswählen, im Browser verkleinern, als Text an das Programm geben. Nichts wird hochgeladen.
+window.growFotoDaten = '';
+window.growFoto = () => {
+  const f = document.createElement('input');
+  f.type = 'file'; f.accept = 'image/*'; f.id = 'growfoto'; f.style.display = 'none';
+  document.body.appendChild(f);
+  f.onchange = async () => {
+    try {
+      const u = URL.createObjectURL(f.files[0]), b = new Image();
+      await new Promise((gut, nein) => { b.onload = gut; b.onerror = nein; b.src = u; });
+      const k = Math.min(1, 900 / Math.max(b.naturalWidth, b.naturalHeight)), c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(b.naturalWidth * k)); c.height = Math.max(1, Math.round(b.naturalHeight * k));
+      c.getContext('2d').drawImage(b, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(u);
+      window.growFotoDaten = c.toDataURL('image/jpeg', 0.82).split(',')[1] || 'fehler';
+    } catch (e) { window.growFotoDaten = 'fehler'; }
+    f.remove();
+  };
+  f.oncancel = () => f.remove();
+  f.click();
+};
+// Sicherung vom Tagebuch: mit Text zum Kopieren, ohne Text zum Einfügen.
+window.growTextDaten = '';
+{
+  const $ = i => document.getElementById(i), blatt = $('blatt'), feld = $('blatttext'), an = $('blattan');
+  for (const t of ['keydown', 'keyup', 'keypress', 'touchstart', 'touchmove', 'touchend', 'pointerdown', 'mousedown', 'paste']) blatt.addEventListener(t, e => e.stopPropagation());
+  const zu = d => { blatt.style.display = 'none'; feld.blur(); $('canvas').focus(); window.growTextDaten = d; };
+  let geben = false;
+  window.growText = t => {
+    geben = !!t; feld.value = t; feld.readOnly = geben; blatt.style.display = 'flex';
+    $('blattwort').textContent = geben ? 'Kopier diesen Text und leg ihn in deine Notizen.' : 'Füg hier den Text aus deinen Notizen ein.';
+    an.textContent = geben ? 'Kopieren' : 'Wiederherstellen';
+    if (!geben) feld.focus();
+  };
+  $('blattzu').onclick = () => zu('zu');
+  an.onclick = async () => {
+    if (!geben) return zu(feld.value.trim() || 'zu');
+    feld.select();
+    try { await navigator.clipboard.writeText(feld.value); an.textContent = 'Kopiert'; }
+    catch (e) { an.textContent = document.execCommand('copy') ? 'Kopiert' : 'Text halten und kopieren'; }
+  };
+}
+const wort = document.getElementById('wort'), balken = document.querySelector('#bahn i'), laden = document.getElementById('laden');
+const fehler = e => { laden.style.display = 'flex'; wort.textContent = 'Es startet nicht: ' + (e && e.message || e); };
+const engine = new Engine({ args: [], canvasResizePolicy: 2, executable: 'index', experimentalVK: true, fileSizes: { 'index.pck': 649744, 'index.wasm': 35376909 }, focusCanvas: true, gdextensionLibs: [], unloadAfterInit: false });
+engine.startGame({ onProgress: (a, b) => { if (b > 0) { balken.style.width = Math.min(100, a / b * 100) + '%'; if (a >= b) wort.textContent = 'Startet gleich'; } } })
+  .then(() => { laden.style.display = 'none'; }, fehler);
+}
+</script>
+</body>
+</html>

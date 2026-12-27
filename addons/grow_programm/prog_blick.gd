@@ -54,8 +54,16 @@ func kopf(t: String, f := PAPIER) -> Label: return stil.text(t, f, 34)
 
 func leer(n: Node) -> void:
 	for k in n.get_children():
-		n.remove_child(k)
+		# Nur verstecken und am Ende des Bildes löschen: Der gedrückte Knopf ist oft selbst dabei.
+		if k is CanvasItem: k.visible = false
 		k.queue_free()
+
+# Neue Ansicht: leeren und wieder oben anfangen.
+func neu_von_oben(n: Node) -> void:
+	leer(n)
+	var r := get_parent()
+	while r and not r is ScrollContainer: r = r.get_parent()
+	if r: r.scroll_vertical = 0
 
 func kasten(ziel: Node, titel := "", f := FELD) -> VBoxContainer:
 	var p := PanelContainer.new()
@@ -71,6 +79,8 @@ func knopf(ziel: Node, t: String, tu: Callable, art := "still") -> Button:
 	var b := stil.knopf(t, tu, art, 58)
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.autowrap_mode = TextServer.AUTOWRAP_WORD
+	# Beim Bauen im Verborgenen ist er noch schmal und merkt sich eine viel zu große Höhe.
+	b.resized.connect(func(): b.update_minimum_size.call_deferred())
 	ziel.add_child(b)
 	return b
 
@@ -159,6 +169,33 @@ func zeile(ziel: Node, name_: String, hole: Callable) -> void:
 		w.add_theme_color_override("font_color", x[1] if x is Array else PAPIER)
 	tu.call()
 	_frisch.append(tu)
+
+# Ein Textfeld. tu bekommt bei jeder Änderung den Text.
+func eingabe(ziel: Node, hinweis: String, wert := "", tu := Callable()) -> LineEdit:
+	var f := LineEdit.new()
+	f.placeholder_text = hinweis
+	f.text = wert
+	f.max_length = 400
+	f.custom_minimum_size.y = 62
+	f.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	f.add_theme_font_override("font", stil.textschrift)
+	f.add_theme_font_size_override("font_size", 26)
+	f.add_theme_color_override("font_color", PAPIER)
+	f.add_theme_color_override("font_placeholder_color", LEISE)
+	for z in ["normal", "focus"]: f.add_theme_stylebox_override(z, stil.kasten(FELD2, 16, 8))
+	if tu.is_valid():
+		# Die Tastatur auf dem Handy im Browser löst text_changed nicht aus. Deshalb selbst nachsehen.
+		var alt := [f.text]
+		var u := Timer.new()
+		u.wait_time = 0.2
+		u.autostart = true
+		f.add_child(u)
+		u.timeout.connect(func():
+			if f.text != alt[0]:
+				alt[0] = f.text
+				tu.call(f.text))
+	ziel.add_child(f)
+	return f
 
 func balken(ziel: Node, wert: float, f: Color, hoch := 18) -> void: ziel.add_child(stil.balken(wert, f, FELD2, hoch))
 

@@ -46,6 +46,7 @@ func _ready() -> void:
 	var g: GrowProgramm = load("res://programm.tscn").instantiate(); add_child(g)
 	await get_tree().process_frame
 	for x in GrowProgramm.SEITEN: g.zeige(x[0]); await get_tree().process_frame
+	for x in g.seiten: g.zeige(x); await get_tree().process_frame; if not g.seiten[x].is_visible_in_tree(): pr("Seite sichtbar: " + x, false)
 	g.zeige("pflanze")
 	for x in ProgPflanze.REITER: g.seiten.pflanze.zeige(x[0]); g.seiten.pflanze.frische(); await get_tree().process_frame
 	g._bereit = false

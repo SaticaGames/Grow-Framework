@@ -12,6 +12,24 @@ static func ppfd_schnitt(watt: float, wirkung: float, flaeche: float, anteil := 
 # Ertrag nach der Geraden von Rodriguez-Morrison u.a. 2021 (120 bis 1800 µmol, eine Sorte).
 static func ertrag_studie(ppfd: float) -> float: return 116.0 + (clampf(ppfd, 120.0, 1800.0) - 120.0) * 403.0 / 1680.0
 
+# Reicht die Lampe? Ziel in µmol je Phase.
+const LICHT_ZIEL := {"Keimling": [100.0, 300.0], "Wachstum": [300.0, 600.0], "Blüte": [600.0, 1000.0]}
+
+# Ablaufwasser deuten. rein und raus: EC und pH. Gibt [Stufe 0..2, Satz].
+static func ablauf(ec_rein: float, ec_raus: float, ph_rein: float, ph_raus: float, kokos: bool) -> Array:
+	var l := []
+	var plus := ec_raus - ec_rein
+	if plus > 1.0: l.append([2, "Unten kommt viel mehr Salz heraus, als oben hineingeht. Es hat sich Dünger angesammelt: einmal kräftig mit klarem Wasser spülen, danach schwächer düngen."])
+	elif plus > 0.5: l.append([1, "Etwas mehr Salz im Ablauf. Beim nächsten Mal nur Wasser geben."])
+	elif plus < -0.4: l.append([1, "Unten kommt weniger heraus, als hineingeht. Sie holt sich den Dünger: Etwas mehr ist in Ordnung."])
+	else: l.append([0, "Der Salzgehalt passt."])
+	var u := 5.5 if kokos else 5.9
+	var o := 6.5 if kokos else 7.0
+	if ph_raus < u: l.append([2 if ph_raus < u - 0.4 else 1, "Der pH im Ablauf ist niedrig. Meist hängt das mit zu viel Salz zusammen. Nicht mit extremem Wasser gegensteuern, sondern mit pH %s gießen." % ("6,0" if kokos else "6,5")])
+	elif ph_raus > o: l.append([1, "Der pH im Ablauf ist hoch. Dann fehlt zuerst Eisen. Mit pH %s gießen." % ("5,8" if kokos else "6,2")])
+	else: l.append([0, "Der pH passt."])
+	return l
+
 # Sättigungsdampfdruck in kPa und VPD. blatt = wie viel kühler das Blatt ist als die Luft.
 static func svp(t: float) -> float: return 0.6108 * exp(17.27 * t / (t + 237.3))
 static func vpd(temp: float, feuchte: float, blatt := 1.6) -> float: return maxf(0.0, svp(temp - blatt) - svp(temp) * clampf(feuchte, 0.0, 100.0) / 100.0)
