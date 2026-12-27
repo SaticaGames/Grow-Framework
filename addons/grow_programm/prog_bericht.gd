@@ -96,13 +96,16 @@ func starte(saat: int, plan := {}, echt := {}) -> void:
 	bericht = GrowBericht.new()
 	bericht.fange_an(plan)
 	var ber := bericht
+	var spur := GrowSpur.new()
+	spur.name = "Balduin Nr. %d" % saat
 	var l: GrowLauf = await GrowLauf.laufe(self, kammer._teller, plan, func(x):
 		if _laeuft != ich: x.fertig = true
-		return ber.merke(x))
+		return ber.merke(x), spur)
 	if l: l.queue_free()
 	if _laeuft != ich or not is_instance_valid(_uhr): return
 	_uhr.visible = false
 	if ber.ende.is_empty(): return
+	_spur = spur
 	_schluss(ber)
 
 # GrowLauf.laufe hält nach jeder Woche kurz an. Dann wird das Bild gemacht.
@@ -150,7 +153,10 @@ func _karte(w: Dictionary) -> void:
 		if t2.size() == 2: k.add_child(text(("Fehler beginnt: %s" if t2[0] == "an" else "Gefunden und behoben: %s") % GrowLauf.FEHLER[t2[1]], ROT if t2[0] == "an" else GRUEN))
 	if not w.probleme.is_empty(): k.add_child(text("Man sieht: %s" % ", ".join(w.probleme), ROT))
 
+signal auswerten(spur: GrowSpur, gegen: GrowSpur)
+var _spur: GrowSpur
 func _schluss(b: GrowBericht) -> void:
+	var sp := _spur
 	var e := b.ende
 	# Am PC steht die Ernte links neben den Wochen, am Handy darunter.
 	var ziel: Container = _seite_links if breit else _wochen
@@ -179,7 +185,9 @@ func _schluss(b: GrowBericht) -> void:
 			kn.disabled = true
 			kn.text = "Rechnet ..."
 			var q := GrowBericht.ohne(b.plan, hf.id)
-			var l: GrowLauf = await GrowLauf.laufe(self, self, q)
+			var s2 := GrowSpur.new()
+			s2.name = sp.name + ", ohne Fehler"
+			var l: GrowLauf = await GrowLauf.laufe(self, self, q, Callable(), s2)
 			if l == null: return
 			var g := l.gramm()
 			l.queue_free()
@@ -187,8 +195,10 @@ func _schluss(b: GrowBericht) -> void:
 			kn.visible = false
 			_balken(x, [["Mit dem Fehler", e.gramm, ROT], ["Ohne ihn", g, GRUEN]])
 			x.add_child(text("Der Fehler hat %d g je Pflanze gekostet." % roundi(g - e.gramm) if g - e.gramm >= 1.0 else "Er hat am Ende kaum etwas ausgemacht."))
+			knopf(x, "Beide in Diagrammen vergleichen", func(): auswerten.emit(sp, s2), "handeln")
 			)
-	knopf(ziel, "Noch ein Bericht", func(): starte(randi() % 9000 + 1000), "handeln")
+	knopf(ziel, "Mit Diagrammen auswerten", func(): auswerten.emit(sp, null), "handeln")
+	knopf(ziel, "Noch ein Bericht", func(): starte(randi() % 9000 + 1000))
 
 func _balken(ziel: Node, l: Array) -> void:
 	var hoch := 1.0

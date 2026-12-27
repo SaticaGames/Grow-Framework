@@ -53,6 +53,14 @@ func beginne(p: Dictionary) -> void:
 	_schlimm = 0
 	_seit_bluete = -1.0
 
+# Was gerade geschah: für den Wochenbericht und für die Diagramme.
+func _tat(k: String) -> void:
+	getan.append([int(tag), k])
+	if spur == null: return
+	var t := k.split(":")
+	if t.size() == 2: spur.merke(tag, "fehler" if t[0] == "an" else "gut", ("%s" if t[0] == "an" else "Behoben: %s") % FEHLER[t[1]])
+	else: spur.merke(tag, "hand", {"toppen": "Getoppt", "binden": "Runtergebunden"}.get(k, k))
+
 func hat(id: String) -> bool: return bool(_an.get(id, false))
 
 func bluetetag() -> int: return int(_seit_bluete)
@@ -81,7 +89,7 @@ func _angeflogen() -> void:
 		if not plan.has("fehler"): plan["fehler"] = []
 		plan.fehler.append({"id": "feucht", "von": tag, "bis": -1 if g < 0.0 else tag + 1.0 + roundi(g * 0.5)})
 		_an["feucht"] = true
-		getan.append([int(tag), "an:feucht"])
+		_tat("an:feucht")
 	if not pflanze.infekt.has("mehltau"): return
 	# In der Halle ist er überall. Im sauberen Zelt zu Hause trifft es geschätzt nur jeden Vierten,
 	# bei dem das Klima dafür passt.
@@ -94,7 +102,7 @@ func _angeflogen() -> void:
 	var geduld := float(plan.get("geduld", -1.0))
 	plan.fehler.append({"id": "mehltau", "von": tag, "bis": -1 if geduld < 0.0 else tag + 4.0 + roundi(geduld * 1.2)})
 	_an["mehltau"] = true
-	getan.append([int(tag), "an:mehltau"])
+	_tat("an:mehltau")
 
 func _fehler_pruefen() -> void:
 	_aufwachen()
@@ -105,12 +113,12 @@ func _fehler_pruefen() -> void:
 		var jetzt := tag >= float(f.von) and (bis < 0.0 or tag < bis)
 		if jetzt and not hat(id):
 			_an[id] = true
-			getan.append([int(tag), "an:" + id])
+			_tat("an:" + id)
 			if id in TIERE: pflanze.bekomme_plage(id, float(f.get("menge", 0.02)))
 			if id == "mehltau": pflanze.bekomme_seuche("mehltau", 0.08)
 		elif not jetzt and hat(id):
 			_an[id] = false
-			getan.append([int(tag), "aus:" + id])
+			_tat("aus:" + id)
 			_behebe(id)
 
 # Was ein vernünftiger Grower tut, sobald er weiß, was los ist.
@@ -168,17 +176,21 @@ func stunde_weiter() -> void:
 	if b > 0.0: _seit_bluete = 0.0 if _seit_bluete < 0.0 else _seit_bluete + 1.0 / 24.0
 	if bool(plan.get("toppen", false)) and not _getoppt and tag >= 22.0 and pflanze.bluete <= 0.0:
 		_getoppt = true
-		if pflanze.toppe(0): getan.append([int(tag), "toppen"])
+		if pflanze.toppe(0): _tat("toppen")
 	# Wird sie fürs Zelt zu hoch, werden die Triebe heruntergebunden.
 	if not _gebunden and stunden % 24 == 0 and hoehe() > float(plan.get("binden_ab", 9.0)) and pflanze.bluete < 0.35:
 		_gebunden = true
-		if pflanze.binde_runter(): getan.append([int(tag), "binden"])
+		if pflanze.binde_runter(): _tat("binden")
 	if not pflanze.lebt():
 		fertig = true
 		wie = "tot"
 	elif pflanze.bluete >= float(plan.get("ernte_bei", 1.0)) or tag > 200.0:
 		fertig = true
 		wie = "ernte"
+		if spur:
+			_schreibe_tag(true)
+			spur.ende = {"wie": "ernte", "tag": int(tag), "gramm": gramm()}
+			spur.merke(tag, "gut", "Geerntet")
 
 func _giesse() -> void:
 	# Kokos hält weniger Wasser und will öfter etwas. Keimlinge bekommen nur kleine Mengen.
@@ -195,6 +207,7 @@ func _giesse() -> void:
 		pflanze.giesse(m, ph, ec)
 		gegossen += 1
 		liter += m / 100.0 * pflanze.boden.nutzbar()
+		liter_ges += m / 100.0 * pflanze.boden.nutzbar()
 
 # Trocken und getrimmt, so wie Leute zu Hause wiegen.
 func gramm() -> float: return 0.0 if wie == "tot" or not pflanze.lebt() else pflanze.ertrag() * (1.0 - pflanze.zuckerblatt_anteil())
@@ -202,8 +215,11 @@ func gramm_frisch() -> float: return pflanze.ertrag() * (1.0 - GrowErnte.LAGER) 
 
 # Rechnet einen ganzen Grow in Häppchen, damit das Programm bedienbar bleibt. Die Uhr gehört auch
 # der Pflanze auf der Seite "Zelt", deshalb ist sie nur geliehen. nach wird jede Stunde gerufen.
-static func laufe(wo: Node, ziel: Node, p: Dictionary, nach := Callable()) -> GrowLauf:
+# s: eine leere GrowSpur, wenn der Grow für die Diagramme mitgeschrieben werden soll.
+static func laufe(wo: Node, ziel: Node, p: Dictionary, nach := Callable(), s: GrowSpur = null) -> GrowLauf:
 	var l := GrowLauf.new()
+	l.spur = s
+	l.sichern = s != null
 	ziel.add_child(l)
 	var war: float = GrowZeit.minute
 	l.beginne(p)

@@ -10,24 +10,24 @@ const STILE := {
 		"GRUND": "161b52", "LEISTE": "0f133d", "LEISTE_AN": "232b7a", "LEISTE_SCHRIFT": "fff6ea", "LEISTE_LEISE": "a9b1ea", "WAHL_LEISTE": "ffcf3f",
 		"WAHL_LEISTE_SCHRIFT": "1a1a3a", "LEISTE_EILIG": "ff9f86", "FELD": "262f86", "FELD2": "3a45a8", "KOPF": "333ea0", "KOPF_SCHRIFT": "ffffff",
 		"RAND": "0f133d", "SOCKEL": "0b0e2e", "EINGABE": "1a2064", "SPUR": "151a50", "PUNKTE": false, "PAPIER": "fff6ea",
-		"LEISE": "c0c6f2", "GELB": "ffcf3f", "BLAU": "7fd4ff", "ROT": "ffa08a", "GRUEN": "93e68c", "K_BLATT": "7bdc74",
-		"K_STIEL": "e0a872", "K_BLUETE": "ffcf3f", "WICHTIG": "ffcf3f", "WICHTIG_HELL": "fff0a8", "WICHTIG_TIEF": "d99a1c", "WICHTIG_RAND": "0b0e2e",
+		"LEISE": "c0c6f2", "GELB": "ffcf3f", "BLAU": "7fd4ff", "ROT": "ffa08a", "GRUEN": "93e68c", "K_BLATT": "48a132",
+		"K_STIEL": "ed9ac1", "K_BLUETE": "f8d05c", "K_WURZEL": "a76ef8", "WICHTIG": "ffcf3f", "WICHTIG_HELL": "fff0a8", "WICHTIG_TIEF": "d99a1c", "WICHTIG_RAND": "0b0e2e",
 		"WICHTIG_SCHRIFT": "1a1a3a", "WAHL": "fff6ea", "WAHL_RAND": "0b0e2e", "WAHL_SCHRIFT": "1a1a3a", "REGLER": "e0634a", "GRIFF": "fff6ea",
 		"GRIFF_RAND": "0b0e2e"},
 	"tag": {"name": "Tag",
 		"GRUND": "cfe2d3", "LEISTE": "1d4a34", "LEISTE_AN": "2c6549", "LEISTE_SCHRIFT": "f4fbf2", "LEISTE_LEISE": "a5cdb4", "WAHL_LEISTE": "ffc93c",
 		"WAHL_LEISTE_SCHRIFT": "17281d", "LEISTE_EILIG": "ffb09a", "FELD": "f8fcf5", "FELD2": "dcebdd", "KOPF": "e2efdf", "KOPF_SCHRIFT": "143524",
 		"RAND": "5f8f73", "SOCKEL": "86ad95", "EINGABE": "ffffff", "SPUR": "c3d8c8", "PUNKTE": false, "PAPIER": "17281d",
-		"LEISE": "4a6052", "GELB": "875400", "BLAU": "1c5c9e", "ROT": "b0281c", "GRUEN": "1f7032", "K_BLATT": "2f8f3e",
-		"K_STIEL": "96683a", "K_BLUETE": "c98200", "WICHTIG": "ffc93c", "WICHTIG_HELL": "fff0b0", "WICHTIG_TIEF": "e39f16", "WICHTIG_RAND": "6b4a08",
+		"LEISE": "4a6052", "GELB": "875400", "BLAU": "1c5c9e", "ROT": "b0281c", "GRUEN": "1f7032", "K_BLATT": "186100",
+		"K_STIEL": "ca358b", "K_BLUETE": "cb8315", "K_WURZEL": "317cf8", "WICHTIG": "ffc93c", "WICHTIG_HELL": "fff0b0", "WICHTIG_TIEF": "e39f16", "WICHTIG_RAND": "6b4a08",
 		"WICHTIG_SCHRIFT": "17281d", "WAHL": "2b7350", "WAHL_RAND": "143524", "WAHL_SCHRIFT": "ffffff", "REGLER": "3f9a63", "GRIFF": "ffffff",
 		"GRIFF_RAND": "2b5a41"},
 	"geraet": {"name": "Klimagerät",
 		"GRUND": "b4c394", "LEISTE": "2b2c31", "LEISTE_AN": "3f4148", "LEISTE_SCHRIFT": "eceade", "LEISTE_LEISE": "a9aab0", "WAHL_LEISTE": "f28c28",
 		"WAHL_LEISTE_SCHRIFT": "1c1408", "LEISTE_EILIG": "ff9a78", "FELD": "c3d1a4", "FELD2": "a7b786", "KOPF": "222a18", "KOPF_SCHRIFT": "d5e2b6",
 		"RAND": "222a18", "SOCKEL": "8b9b6c", "EINGABE": "cddaaf", "SPUR": "98a878", "PUNKTE": true, "PAPIER": "1b2212",
-		"LEISE": "3a4529", "GELB": "6e2f00", "BLAU": "153f74", "ROT": "8c1010", "GRUEN": "1a4f18", "K_BLATT": "2d6b28",
-		"K_STIEL": "6b4526", "K_BLUETE": "a34a00", "WICHTIG": "f28c28", "WICHTIG_HELL": "ffc27a", "WICHTIG_TIEF": "c96a10", "WICHTIG_RAND": "222a18",
+		"LEISE": "3a4529", "GELB": "6e2f00", "BLAU": "153f74", "ROT": "8c1010", "GRUEN": "1a4f18", "K_BLATT": "0b4200",
+		"K_STIEL": "a7016d", "K_BLUETE": "996f18", "K_WURZEL": "4f42c9", "WICHTIG": "f28c28", "WICHTIG_HELL": "ffc27a", "WICHTIG_TIEF": "c96a10", "WICHTIG_RAND": "222a18",
 		"WICHTIG_SCHRIFT": "1c1408", "WAHL": "222a18", "WAHL_RAND": "222a18", "WAHL_SCHRIFT": "d5e2b6", "REGLER": "222a18", "GRIFF": "f28c28",
 		"GRIFF_RAND": "222a18"},
 }
@@ -55,9 +55,12 @@ static var GELB := Color("ffcf3f")            # Ergebnis, bald fällig
 static var BLAU := Color("7fd4ff")            # Vergleichswert
 static var ROT := Color("ffa08a")             # Fehler, dringend
 static var GRUEN := Color("93e68c")           # gut, erledigt
-static var K_BLATT := Color("7bdc74")         # in Kurven, überall gleich
-static var K_STIEL := Color("e0a872")
-static var K_BLUETE := Color("ffcf3f")
+# Kurven. Diese vier sind für jeden Stil ausgerechnet: Auch wer Rot und Grün schlecht trennt, hält sie auf
+# EINGABE auseinander. Nicht nach Gefühl ändern, siehe UI.md.
+static var K_BLUETE := Color("f8d05c")
+static var K_BLATT := Color("48a132")
+static var K_STIEL := Color("ed9ac1")
+static var K_WURZEL := Color("a76ef8")
 static var WICHTIG := Color("ffcf3f")         # der eine wichtigste Knopf
 static var WICHTIG_HELL := Color("fff0a8")
 static var WICHTIG_TIEF := Color("d99a1c")
@@ -100,6 +103,7 @@ static func setze(id: String) -> void:
 	K_BLATT = Color(p.K_BLATT)
 	K_STIEL = Color(p.K_STIEL)
 	K_BLUETE = Color(p.K_BLUETE)
+	K_WURZEL = Color(p.K_WURZEL)
 	WICHTIG = Color(p.WICHTIG)
 	WICHTIG_HELL = Color(p.WICHTIG_HELL)
 	WICHTIG_TIEF = Color(p.WICHTIG_TIEF)
@@ -248,9 +252,16 @@ const BILDER := {
 	"bericht": "..#######.....#.....##....#.###.###...#.......#...#.#####.#...#.......#...#.#####.#...#.......#...#.###...#...#.......#...#########.............",
 	"versuch": "...######.......#..#........#..#........#..#.......#....#......#....#.....#......#....########...##########..####.#####...########..............",
 	"zucht": ".###....###.#####..##########..#####.###....###...##....##.....##..##.......####.........##.........####.......######......######.......####....",
+	"auswertung": ".............#...........#.......##..#......###..#.....##....#.##.##.....#.#####.....###..##.....##..........#...........###########............",
+	"weiter": "..............##..........####........######......########....#########...#########...########....######......####........##....................",
+	"halt": "..............###..###....###..###....###..###....###..###....###..###....###..###....###..###....###..###....###..###....###..###..............",
+	"zurueck": ".............................#....#....###..###...####.####.#####.#####.#####.#####...####.####....###..###......#....#.........................",
+	"tag_zurueck": ".........................##......##..##....####..##..######..##.#######..##.#######..##..######..##....####..##......##.........................",
+	"tag_vor": ".........................##......##..####....##..######..##..#######.##..#######.##..######..##..####....##..##......##.........................",
+	"vor": ".........................#....#......###..###....####.####...#####.#####.#####.#####.####.####...###..###....#....#.............................",
 	"hilfe": "....####........####........####........####....################################################....####........####........####........####...."}
 static func bild(id: String, f: Color) -> Texture2D:
-	id = {"wissen": "nachschlag", "labor": "versuch"}.get(id, id)
+	id = {"wissen": "nachschlag", "labor": "versuch", "zelt": "pflanze"}.get(id, id)
 	var k := [id, f]
 	if _lager.has(k): return _lager[k]
 	var i := Image.create(12, 12, false, Image.FORMAT_RGBA8)

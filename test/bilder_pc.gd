@@ -58,8 +58,8 @@ func _ready() -> void:
 		g.zeige("pflanze")
 		var p: ProgPflanze = g.seiten.pflanze
 		seed(3)
-		p.tempo = 0.0
-		p.neue_pflanze("white_widow"); p.tempo = 0.0
+		p.laufe(0)
+		p.neue_pflanze("white_widow"); p.laufe(0)
 		for h in 24 * 78: p.sim.stunde()
 		p.p().bekomme_plage("spinnmilben", 0.12)
 		for h in 24 * 4: p.sim.stunde()
@@ -67,6 +67,25 @@ func _ready() -> void:
 		for r in ProgPflanze.REITER:
 			p.zeige(r[0]); await _bild("%d_zelt_%s" % [i, r[0]])
 			i += 1
+	if will("auswertung"):
+		g.zeige("auswertung"); await _bild("24_auswertung_leer")
+		g.zeige("pflanze")
+		var p: ProgPflanze = g.seiten.pflanze
+		p.neue_pflanze("white_widow", {}, 4711); p.laufe(0)
+		for h in 24 * 25: p.sim.stunde()
+		p._tu(func(): return p.p().toppe(), "Spitze abgeschnitten.")
+		while p.p().bluete < 1.0: p.sim.stunde()
+		p.sim.schneide(); p.lauf_fertig.emit(p.sim.spur)
+		p._springe(48.0); p.zeige("verlauf"); await _bild("25_zelt_rueckblick")
+		g.zeige("auswertung"); await _bild("26_auswertung")
+		g.rollen.zelt.scroll_vertical = 860; await _bild("27_auswertung2")
+		g.rollen.zelt.scroll_vertical = 1700; await _bild("28_auswertung3")
+		g.zeige("pflanze"); p._stelle_ein("auto_klima", false); p._stelle_ein("licht", 350.0)
+		while p.p() and p.p().bluete < 1.0: p.sim.stunde()
+		p.sim.schneide(); p.lauf_fertig.emit(p.sim.spur)
+		g.seiten.auswertung._fest = 60.0
+		g.zeige("auswertung"); g.seiten.auswertung.oeffne(p.sim.spur, g.seiten.auswertung.liste[1]); await _bild("29_vergleich")
+		g.rollen.zelt.scroll_vertical = 900; g.seiten.auswertung._stelle(60.0); await _bild("29_vergleich2")
 	if will("labor"):
 		g.zeige("bericht"); await _bild("30_berichte")
 		var be: ProgBericht = g.seiten.bericht

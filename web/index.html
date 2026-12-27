@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Grow-Programm</title>
-<meta name="claude:search" content="Ein Cannabis-Programm in Pixel-Optik: Tagebuch für eigene Pflanzen mit Fotos und Hinweisen, was heute ansteht, Hilfe bei Pflanzenproblemen, Schätzung bis zur Ernte, Nachschlagewerk, Rechner, eine simulierte Pflanze im Zelt, Versuche und Zucht.">
+<meta name="claude:search" content="Ein Cannabis-Programm in Pixel-Optik: Tagebuch für eigene Pflanzen mit Fotos und Hinweisen, was heute ansteht, Hilfe bei Pflanzenproblemen, Schätzung bis zur Ernte, Nachschlagewerk, Rechner, eine simulierte Pflanze im Zelt mit Zeitleiste, Auswertung in Diagrammen, Versuche und Zucht.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <style>
 html,body{margin:0;height:100%;background:#161b52;color:#fff6ea;font:18px/1.4 system-ui,sans-serif;overflow:hidden;touch-action:none}
@@ -109,7 +109,7 @@ window.growTextDaten = '';
 }
 const wort = document.getElementById('wort'), balken = document.querySelector('#bahn i'), laden = document.getElementById('laden');
 const fehler = e => { laden.style.display = 'flex'; wort.textContent = 'Es startet nicht: ' + (e && e.message || e); };
-const engine = new Engine({ args: [], canvasResizePolicy: 2, executable: 'index', experimentalVK: true, fileSizes: { 'index.pck': 1209008, 'index.wasm': 35376909 }, focusCanvas: true, gdextensionLibs: [], unloadAfterInit: false });
+const engine = new Engine({ args: [], canvasResizePolicy: 2, executable: 'index', experimentalVK: true, fileSizes: { 'index.pck': 1257792, 'index.wasm': 35376909 }, focusCanvas: true, gdextensionLibs: [], unloadAfterInit: false });
 engine.startGame({ onProgress: (a, b) => { if (b > 0) { balken.style.width = Math.min(100, a / b * 100) + '%'; if (a >= b) wort.textContent = 'Startet gleich'; } } })
   .then(() => { laden.style.display = 'none'; }, fehler);
 }

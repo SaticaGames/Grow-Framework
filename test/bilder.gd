@@ -40,11 +40,26 @@ func _ready() -> void:
 	if OS.get_cmdline_user_args().has("neu"):
 		get_tree().quit()
 		return
+	if OS.get_cmdline_user_args().has("auswertung"):
+		var z: ProgPflanze = g.seiten.pflanze
+		g.zeige("pflanze")
+		z.neue_pflanze("white_widow", {}, 4711); z.laufe(0)
+		while z.p().bluete < 1.0: z.sim.stunde()
+		z.sim.schneide(); z.lauf_fertig.emit(z.sim.spur)
+		z._springe(48.0); z.zeige("verlauf"); await _bild("a_zelt")
+		z.sim.auto_klima = false; z._stelle_ein("licht", 350.0)
+		while z.p().bluete < 1.0: z.sim.stunde()
+		z.sim.schneide(); z.lauf_fertig.emit(z.sim.spur)
+		g.zeige("auswertung"); g.seiten.auswertung.oeffne(z.sim.spur, g.seiten.auswertung.liste[1]); await _bild("a_1")
+		for i in 6:
+			g.rollen.zelt.scroll_vertical = 840 * (i + 1); await _bild("a_%d" % (i + 2))
+		get_tree().quit()
+		return
 	g.zeige("pflanze")
 	var p: ProgPflanze = g.seiten.pflanze
 	seed(3)
-	p.tempo = 0.0
-	p.neue_pflanze("white_widow"); p.tempo = 0.0
+	p.laufe(0)
+	p.neue_pflanze("white_widow"); p.laufe(0)
 	for h in 24 * 78: p.sim.stunde()
 	p.p().bekomme_plage("spinnmilben", 0.12)
 	for h in 24 * 4: p.sim.stunde()

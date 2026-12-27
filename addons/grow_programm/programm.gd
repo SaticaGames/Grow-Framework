@@ -3,13 +3,13 @@ extends Control
 # Das Grow-Programm: Tagebuch, Hilfe, Wissen, Rechner, Simulation, Versuche und Zucht in einem.
 # Alles läuft auf dem Gerät. Keine KI, kein Internet, kein Konto.
 
-const SEITEN := [["tagebuch", "Tagebuch"], ["hilfe", "Hilfe"], ["wissen", "Wissen"], ["rechner", "Rechner"], ["pflanze", "Zelt"], ["labor", "Labor"]]
+const SEITEN := [["tagebuch", "Tagebuch"], ["hilfe", "Hilfe"], ["wissen", "Wissen"], ["rechner", "Rechner"], ["zelt", "Zelt"], ["labor", "Labor"]]
 # Seiten, die sich einen Platz in der Leiste teilen.
-const MAPPEN := {"hilfe": [["diagnose", "Was hat sie?"], ["reife", "Wie lange noch?"], ["rat", "Soll ich?"]], "wissen": [["nachschlag", "Nachschlagen"], ["harzbuch", "Harzbuch"]], "labor": [["bericht", "Berichte"], ["versuch", "Versuch"], ["zucht", "Zucht"]]}
+const MAPPEN := {"hilfe": [["diagnose", "Was hat sie?"], ["reife", "Wie lange noch?"], ["rat", "Soll ich?"]], "wissen": [["nachschlag", "Nachschlagen"], ["harzbuch", "Harzbuch"]], "zelt": [["pflanze", "Zelt"], ["auswertung", "Auswertung"]], "labor": [["bericht", "Berichte"], ["versuch", "Versuch"], ["zucht", "Zucht"]]}
 const DATEI := "user://programm.json"
 # So stehen die Seiten am PC in der Seitenleiste. Am Handy gelten SEITEN und MAPPEN.
 const GRUPPEN := [["Meine Pflanzen", [["tagebuch", "Übersicht"]]], ["Hilfe", [["diagnose", "Was hat sie?"], ["reife", "Wie lange noch?"], ["rat", "Soll ich ...?"]]],
-	["Nachschlagen", [["nachschlag", "Wissen"], ["harzbuch", "Harzbuch"], ["rechner", "Rechner"]]], ["Ausprobieren", [["pflanze", "Zelt"], ["bericht", "Grow-Berichte"], ["versuch", "Versuch"], ["zucht", "Zucht"]]]]
+	["Nachschlagen", [["nachschlag", "Wissen"], ["harzbuch", "Harzbuch"], ["rechner", "Rechner"]]], ["Ausprobieren", [["pflanze", "Zelt"], ["auswertung", "Auswertung"], ["bericht", "Grow-Berichte"], ["versuch", "Versuch"], ["zucht", "Zucht"]]]]
 var seiten := {}
 var rollen := {}
 var knoepfe := {}          # Leiste am Handy
@@ -43,6 +43,7 @@ func wechsle_stil(id: String) -> void:
 	var darf := _bereit
 	_bereit = false
 	seiten.pflanze.abgeben()
+	seiten.auswertung.abgeben()
 	for k in get_children():
 		remove_child(k)
 		k.queue_free()
@@ -83,7 +84,7 @@ func _baue(d: Dictionary) -> void:
 	_gitter.columns = SEITEN.size()
 	_gitter.add_theme_constant_override("h_separation", 4)
 	_unten.add_child(_gitter)
-	var neu := {"tagebuch": ProgTagebuch, "reife": ProgReife, "rat": ProgRat, "pflanze": ProgPflanze, "diagnose": ProgDiagnose, "nachschlag": ProgWissen, "harzbuch": ProgHarz, "bericht": ProgBericht, "rechner": ProgRechner, "versuch": ProgVersuch, "zucht": ProgZucht}
+	var neu := {"tagebuch": ProgTagebuch, "reife": ProgReife, "rat": ProgRat, "pflanze": ProgPflanze, "auswertung": ProgAuswertung, "diagnose": ProgDiagnose, "nachschlag": ProgWissen, "harzbuch": ProgHarz, "bericht": ProgBericht, "rechner": ProgRechner, "versuch": ProgVersuch, "zucht": ProgZucht}
 	for x in SEITEN:
 		var id: String = x[0]
 		var b := GrowStil.an().knopf(x[1], func(): zeige(id), "still", 60)
@@ -149,6 +150,20 @@ func _baue(d: Dictionary) -> void:
 	for x in ["diagnose", "bericht", "harzbuch"]: seiten[x].geaendert.connect(func():
 		_fuelle_pflanzen()
 		if _bereit: _sichere())
+	var aw: ProgAuswertung = seiten.auswertung
+	aw.zelt = seiten.pflanze.sim
+	seiten.pflanze.lauf_fertig.connect(aw.behalte)
+	seiten.pflanze.auswerten.connect(func(): zeige("auswertung"))
+	aw.zum_zelt.connect(func(): zeige("pflanze"))
+	aw.ins_zelt.connect(func(s, t):
+		zeige("pflanze")
+		seiten.pflanze.zeige_tag(s, t))
+	aw.geaendert.connect(func(): if _bereit: _sichere())
+	seiten.bericht.auswerten.connect(func(s, gegen):
+		if gegen: aw.behalte(gegen)
+		aw.behalte(s)
+		aw.oeffne(s, gegen)
+		zeige("auswertung"))
 	seiten.tagebuch.stil_gewaehlt.connect(wechsle_stil)
 	_verteile(d)
 	_bereit = true
@@ -281,6 +296,7 @@ func _unhandled_key_input(ev: InputEvent) -> void:
 		zeige("nachschlag")
 		seiten.nachschlag.suche_an()
 		get_viewport().set_input_as_handled()
+	elif _teil == "pflanze" and not ev.ctrl_pressed and seiten.pflanze.taste(ev.keycode): get_viewport().set_input_as_handled()
 	elif ev.keycode == KEY_F11 and not OS.has_feature("web"):
 		var w := get_window()
 		w.mode = Window.MODE_WINDOWED if w.mode == Window.MODE_FULLSCREEN else Window.MODE_FULLSCREEN
@@ -344,12 +360,19 @@ func _input(ev: InputEvent) -> void:
 			_wischt = false
 	elif ev is InputEventMouseMotion and _finger != Vector2.INF:
 		if not _wischt and absf(ev.position.y - _finger.y) > 14.0:
-			# Den Knopf unter dem Finger loslassen, ohne ihn zu drücken.
+			# Den Knopf unter dem Finger loslassen, ohne ihn zu drücken. Erst wegbewegen: Beim Loslassen
+			# zählt für Godot nur, ob der Finger bei der letzten Bewegung noch auf dem Knopf war.
+			var raus := InputEventMouseMotion.new()
+			raus.button_mask = MOUSE_BUTTON_MASK_LEFT
+			raus.position = Vector2(-5000, -5000)
+			raus.global_position = raus.position
 			var weg := InputEventMouseButton.new()
 			weg.button_index = MOUSE_BUTTON_LEFT
 			weg.position = Vector2(-5000, -5000)
 			weg.global_position = weg.position
 			var f := _finger
+			_finger = Vector2.INF
+			get_viewport().push_input(raus, true)
 			get_viewport().push_input(weg, true)
 			_finger = f
 			_wischt = true
@@ -370,7 +393,7 @@ func _auf_regler(o: Vector2) -> bool:
 	return false
 
 func _alles() -> Dictionary:
-	return {"stil": ProgAussehen.jetzt, "zucht": seiten.zucht.sichern(), "tagebuch": seiten.tagebuch.buch.speichern(), "harz": seiten.harzbuch.harz.speichern(), "grows": seiten.bericht.grows.speichern()}
+	return {"stil": ProgAussehen.jetzt, "zucht": seiten.zucht.sichern(), "tagebuch": seiten.tagebuch.buch.speichern(), "harz": seiten.harzbuch.harz.speichern(), "grows": seiten.bericht.grows.speichern(), "laeufe": seiten.auswertung.speichern()}
 
 func _sichere() -> void:
 	var f := FileAccess.open(DATEI, FileAccess.WRITE)
@@ -389,6 +412,7 @@ func _verteile(d: Dictionary) -> void:
 		seiten.tagebuch.liste()
 	seiten.harzbuch.harz.laden(d.get("harz", []))
 	seiten.harzbuch.liste()
+	seiten.auswertung.laden(d.get("laeufe", []))
 	seiten.bericht.grows.laden(d.get("grows", []))
 	seiten.bericht.uebersicht()
 	_fuelle_pflanzen()

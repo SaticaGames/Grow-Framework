@@ -14,7 +14,8 @@ F5 startet `programm.tscn`. Sechs Seiten, alles auf dem Gerät, ohne KI, ohne In
 | Hilfe | Was hat sie? Dann ein Plan mit Terminen und Nachkontrolle, und im Modell: Was bringt es, jetzt zu handeln? Wie lange noch? Soll ich toppen, entlauben, umstellen, spülen ...? |
 | Wissen | 116 Einträge zum Suchen, bei jedem steht, wie sicher er ist. Dazu das Harzbuch: 32 Hasch-Arten und die eigene Sammlung |
 | Rechner | Licht, Lampe, Luft, Strom, Dünger, Ablaufwasser, Trocknen, Kalender, was erlaubt ist |
-| Zelt | Eine Pflanze wachsen lassen, eingreifen, Blatt und Blüte, Duft, Schädlinge, Verlauf |
+| Zelt | Eine Pflanze wachsen lassen, eingreifen, Blatt und Blüte, Duft, Schädlinge. Vor- und zurückspulen, in der Vergangenheit etwas ändern und von dort neu wachsen lassen |
+| Auswertung | Ein simulierter Grow in 13 Diagrammen, was gebremst hat, Vergleich mit einem anderen Grow, Tabelle für Excel |
 | Labor | Grow-Berichte simulieren, echte Grows von Freunden eintragen und nachbauen, zwei Gruppen gegeneinander testen, Sorten kreuzen und auslesen |
 
 Am PC stehen alle Seiten in einer Leiste links, der Inhalt in bis zu drei Spalten. Esc geht zurück,
@@ -74,6 +75,7 @@ godot --headless test/plage.tscn       # Schädlinge gegen gemessene Raten
 godot --headless test/terpene.tscn     # Terpene
 godot --headless test/wissen.tscn      # Suche, Diagnose, Rechner
 godot --headless test/hilfe.tscn       # Tagebuch, Wie lange noch, Soll ich
+godot --headless test/spulen.tscn      # Zurückspulen und Auswertung
 godot --headless test/bericht.tscn     # Berichte, Problemlöser, echte Grows, Harzbuch
 godot --headless test/programm.tscn    # jede Sorte bis zur Ernte, jede Seite
 ```

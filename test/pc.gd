@@ -17,6 +17,24 @@ func _taste(k: Key, strg := false) -> void:
 	e.pressed = true
 	get_viewport().push_input(e)
 	await _warte(2)
+func _wisch(von: Vector2, weg: Vector2, schritt: float) -> void:
+	var n := maxi(1, int(weg.length() / schritt))
+	for i in n + 2:
+		var e: InputEventMouse
+		if i == 0 or i == n + 1:
+			e = InputEventMouseButton.new()
+			e.button_index = MOUSE_BUTTON_LEFT
+			e.pressed = i == 0
+			e.button_mask = MOUSE_BUTTON_MASK_LEFT if i == 0 else 0
+		else:
+			e = InputEventMouseMotion.new()
+			e.relative = weg / n
+			e.button_mask = MOUSE_BUTTON_MASK_LEFT
+		e.position = von + weg * minf(1.0, float(i) / n)
+		e.global_position = e.position
+		get_viewport().push_input(e, true)
+		await _warte(1)
+	await _warte(3)
 func _ready() -> void:
 	g = load("res://programm.tscn").instantiate()
 	add_child(g)
@@ -77,6 +95,80 @@ func _ready() -> void:
 		await _groesse(405, 720)
 		await _groesse(1600, 900)
 	pr("Mehrmals umgestellt", ProgBlick.breit and g._links.visible)
+	# Zeit im Zelt: laufen, spulen, eingreifen, auswerten
+	g.zeige("pflanze")
+	var zt: ProgPflanze = g.seiten.pflanze
+	zt.neue_pflanze("white_widow", {}, 4711)
+	zt.laufe(0)
+	for i in 24 * 40: zt.sim.stunde()
+	zt.taste(KEY_LEFT)
+	pr("Pfeil links: ein Tag zurück", zt.sim.im_rueckblick() and absf(zt.sim.tag - 39.0) < 0.01, "Tag %.2f" % zt.sim.tag)
+	zt.tempo = 12.0
+	zt.laufe(-1)
+	for i in 40: zt._bewege(0.1)
+	pr("Rückwärts bis zum Anfang", zt.richtung == 0 and zt.sim.tag < 0.01, "Tag %.2f" % zt.sim.tag)
+	zt.laufe(1)
+	for i in 34: zt._bewege(0.1)
+	pr("Vorwärts bis heute, dann wächst sie weiter", not zt.sim.im_rueckblick() and zt.sim.tag > 39.9 and zt.richtung == 1, "Tag %.2f" % zt.sim.tag)
+	zt.laufe(0)
+	zt._zeige_zeit()
+	zt._leiste.value = 20
+	await _warte()
+	pr("Zeitleiste gezogen", absf(zt.sim.tag - 20.0) < 0.01 and zt._neu_ab.visible, "Tag %.2f" % zt.sim.tag)
+	zt._tu(func(): return zt.p().toppe(), "Spitze abgeschnitten.")
+	var aw: ProgAuswertung = g.seiten.auswertung
+	pr("Eingriff in der Vergangenheit", not zt.sim.im_rueckblick() and aw.liste.size() == 1 and aw.liste[0].tage() >= 40 and zt.sim.spur.tage() == 21, "%d und %d Tage" % [aw.liste[0].tage(), zt.sim.spur.tage()])
+	zt._vorspulen()
+	for i in 4000:
+		if zt.richtung == 0: break
+		zt._process(0.016)
+	pr("Vorspulen bis reif", zt.p() != null and zt.p().bluete >= 1.0, "Tag %.1f" % zt.sim.tag)
+	zt.sim.schneide()
+	zt.lauf_fertig.emit(zt.sim.spur)
+	for groesse in [Vector2i(1600, 900), Vector2i(1100, 700), Vector2i(405, 720)]:
+		await _groesse(groesse.x, groesse.y)
+		g.zeige("auswertung")
+		aw.oeffne(zt.sim.spur, aw.liste[1])
+		await _warte(8)
+		var b: float = g.rollen.zelt.size.x
+		var ende := 0.0
+		for c in aw.find_children("*", "Control", true, false): if c.is_visible_in_tree(): ende = maxf(ende, c.get_global_rect().end.x - g.rollen.zelt.global_position.x)
+		pr("Auswertung bei %d" % groesse.x, aw._bilder.size() == 13 and ende <= b + 1.0, "%d Diagramme, %.0f von %.0f" % [aw._bilder.size(), ende, b])
+		aw._bilder[0][0].gewaehlt.emit(30.0)
+		aw._bilder[0][0].zeigt.emit(-1.0)
+		pr("Zeiger in allen Diagrammen", aw._bilder.all(func(x): return x[0].zeiger == 30.0))
+	await _groesse(1600, 900)
+	aw.ins_zelt.emit(aw.liste[1], 33.0)
+	await _warte()
+	pr("Alter Verlauf im Zelt", g._teil == "pflanze" and absf(zt.sim.tag - 33.0) < 0.01 and zt.sim.letzter_tag() > 39.9 and zt.p() != null, "Tag %.1f von %.1f" % [zt.sim.tag, zt.sim.letzter_tag()])
+	zt.laufe(1)
+	for i in 30: zt._process(0.1)
+	pr("Und wächst weiter", zt.sim.tag > 41.0 and zt.p().lebt(), "Tag %.1f" % zt.sim.tag)
+	zt.laufe(0)
+	var js = JSON.parse_string(JSON.stringify(g._alles()))
+	var neu := ProgAuswertung.new()
+	neu.laden(js.laeufe)
+	pr("Grows überstehen Speichern", neu.liste.size() == aw.liste.size() and neu.liste[0].urteil() == aw.liste[0].urteil(), "%d Grows, %d kB" % [neu.liste.size(), JSON.stringify(js.laeufe).length() / 1024])
+	neu.free()
+	# Einen Bericht von Balduin auswerten und seine Pflanze ins Zelt holen
+	var be: ProgBericht = g.seiten.bericht
+	g.zeige("bericht")
+	be._malt = false
+	await be.starte(1704)
+	pr("Bericht schreibt mit", be._spur != null and not be._spur.ende.is_empty() and be._spur.ereignisse.size() > 0, "%s, %s, %d Ereignisse" % [be._spur.name, be._spur.ende, be._spur.ereignisse.size()])
+	be.auswerten.emit(be._spur, null)
+	await _warte()
+	pr("Bericht in der Auswertung", g._teil == "auswertung" and aw._a == be._spur)
+	for x in aw._a.urteil(): print("     ", x[0])
+	var mitte := float(int(be._spur.tage() / 2))
+	aw.ins_zelt.emit(be._spur, mitte)
+	await _warte()
+	pr("Balduins Pflanze im Zelt", absf(zt.sim.tag - mitte) < 0.01 and zt.p() != null and zt.sim.sorte.name == be._spur.sorte, "%s, Tag %.0f" % [zt.sim.sorte.name, zt.sim.tag])
+	zt._greife_ein()
+	zt.sim.auto_klima = true
+	for i in 24 * 10: zt.sim.stunde()
+	pr("Und lässt sich retten", zt.p().lebt() and zt.sim.spur != be._spur and zt.sim.spur.tage() >= int(mitte) + 10, "%s" % zt.sim.spur.name)
+	var zahl_laeufe := aw.liste.size()
 	# Aussehen wechseln: gleiche Daten, gleiche Pflanze, alle Seiten noch da
 	var z: ProgPflanze = g.seiten.pflanze
 	for i in 24 * 20: z.sim.stunde()
@@ -87,9 +179,29 @@ func _ready() -> void:
 		tb.stil_gewaehlt.emit(id)
 		await _warte(8)
 		z = g.seiten.pflanze
-		pr("Aussehen " + id, ProgAussehen.jetzt == id and g.seiten.size() == 11 and g._pflanzen.get_child_count() == 2 and ProgBlick.GRUND == Color(ProgAussehen.STILE[id].GRUND))
+		pr("Aussehen " + id, ProgAussehen.jetzt == id and g.seiten.size() == 12 and g._pflanzen.get_child_count() == 2 and ProgBlick.GRUND == Color(ProgAussehen.STILE[id].GRUND))
 		pr("Pflanze im Zelt bleibt", z.sim.pflanze.get_instance_id() == alt[0] and z.sim.tag >= alt[1] and z.sim.is_inside_tree(), "Tag %.1f" % z.sim.tag)
 		for x in g.seiten: g.zeige(x); await _warte(2)
 		for i in 24: z.sim.stunde()
+	pr("Auswertung nach dem Wechsel", g.seiten.auswertung.liste.size() == zahl_laeufe and g.seiten.auswertung.zelt == g.seiten.pflanze.sim)
+	# Handy: Wischen, das auf einem Knopf anfängt, rollt nur. Ein kurzes Tippen drückt ihn.
+	await _groesse(405, 720)
+	g.zeige("pflanze")
+	z = g.seiten.pflanze
+	z.zeige("zustand")
+	g.rollen.zelt.scroll_vertical = 0
+	await _warte(6)
+	for schritt in [4.0, 40.0]:
+		z.zeige("zustand")
+		g.rollen.zelt.scroll_vertical = 0
+		g._schwung = 0.0
+		await _warte(4)
+		await _wisch(z._reiter.steuern.get_global_rect().get_center(), Vector2(0, -160), schritt)
+		pr("Wischen drückt keinen Knopf (%d)" % schritt, z._jetzt == "zustand" and g.rollen.zelt.scroll_vertical > 60, "%s, %d gerollt" % [z._jetzt, g.rollen.zelt.scroll_vertical])
+	g.rollen.zelt.scroll_vertical = 0
+	g._schwung = 0.0
+	await _warte(4)
+	await _wisch(z._reiter.steuern.get_global_rect().get_center(), Vector2(0, -6), 3.0)
+	pr("Tippen drückt den Knopf", z._jetzt == "steuern", z._jetzt)
 	print("==== %d Fehler ====" % schlecht)
 	get_tree().quit(1 if schlecht > 0 else 0)

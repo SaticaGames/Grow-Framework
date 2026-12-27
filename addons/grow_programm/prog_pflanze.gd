@@ -7,7 +7,13 @@ const REITER := [["zustand", "Zustand"], ["steuern", "Steuern"], ["anteil", "Bla
 var sim: ProgSim = null
 var kammer := ProgKammer.new()
 var bild := TextureRect.new()
-var tempo := 0.0             # Pflanzentage je Sekunde
+const GAENGE := [[0.5, "Langsam"], [3.0, "Schnell"], [12.0, "Turbo"]]
+signal lauf_fertig(spur: GrowSpur)       # ein Verlauf, der sonst weg wäre
+signal auswerten
+var tempo := 3.0             # Pflanzentage je Sekunde
+var richtung := 0            # 1 läuft, 0 steht, -1 spult zurück
+var _bis_reif := false       # läuft so schnell es geht bis zur Ernte
+var _spul := 0.0             # Tag, an dem man beim Spulen gerade ist
 var eigene := []             # Sorten aus der Zucht: [{"sorte", "genom", "saat"}]
 var _jetzt := "zustand"
 var _inhalt: Container
@@ -15,6 +21,11 @@ var _reiter_reihe: GridContainer
 var _oben: Label
 var _unten: Label
 var _tempo_reihe: Control
+var _leiste: HSlider         # Zeitleiste
+var _zeit: Label
+var _knoepfe := {}
+var _neu_ab: Button
+var _zieht := false
 var _reiter := {}
 var _uhr := 0.0
 var _teiler := BoxContainer.new()
@@ -31,12 +42,14 @@ static var _umzug := {}
 func abgeben() -> void:
 	for v in sim.ereignis.get_connections(): sim.ereignis.disconnect(v.callable)
 	sim.get_parent().remove_child(sim)
-	_umzug = {"sim": sim, "tempo": tempo, "sorte": _sorte, "substrat": _substrat, "topf": _topf, "jetzt": _jetzt, "gewarnt": _gewarnt, "probe": _probe}
+	_umzug = {"sim": sim, "tempo": tempo, "richtung": richtung, "sorte": _sorte, "substrat": _substrat, "topf": _topf, "jetzt": _jetzt, "gewarnt": _gewarnt, "probe": _probe}
 
 func baue() -> void:
 	var u := _umzug
 	_umzug = {}
 	sim = u.sim if u else ProgSim.new()
+	sim.fest = true
+	sim.sichern = true
 	kammer.baue(270, 230)
 	add_child(kammer)
 	kammer.stelle_hinein(sim)
@@ -75,7 +88,7 @@ func baue() -> void:
 	_unten.add_theme_color_override("font_outline_color", Color("10131c"))
 	_unten.add_theme_constant_override("outline_size", 10)
 	bild.add_child(_unten)
-	_tempo_reihe = auswahl(links, [[0.0, "Pause"], [0.5, "Langsam"], [3.0, "Schnell"], [12.0, "Turbo"]], 0.0, func(x): tempo = x, 4)
+	_baue_zeit(links)
 	var r := reihen(rechts, 3)
 	_reiter_reihe = r
 	for x in REITER:
@@ -90,7 +103,8 @@ func baue() -> void:
 		return
 	_sorte = u.sorte; _substrat = u.substrat; _topf = u.topf; _gewarnt = u.gewarnt; _probe = u.probe
 	tempo = u.tempo
-	for i in 4: _faerbe(_tempo_reihe.get_child(i), i == [0.0, 0.5, 3.0, 12.0].find(tempo))
+	for i in GAENGE.size(): _faerbe(_tempo_reihe.get_child(i), GAENGE[i][0] == tempo)
+	laufe(u.richtung)
 	zeige(u.jetzt)
 
 # Am PC füllt die Pflanze die linke Hälfte, die Reiter stehen in einer Reihe.
@@ -98,13 +112,16 @@ func umbau() -> void:
 	_teiler.vertical = not breit
 	_teiler.add_theme_constant_override("separation", ProgAussehen.LUFT * 2 if breit else ProgAussehen.LUFT)
 	# So hoch wie das Fenster, damit die Tempo-Knöpfe darunter noch zu sehen sind.
-	bild.custom_minimum_size.y = clampf(get_viewport_rect().size.y - 2 * ProgAussehen.RAND_PC - ProgAussehen.H_KNOPF[1] - 2 * ProgAussehen.LUFT, 360.0, 900.0) if breit else 330.0
+	bild.custom_minimum_size.y = clampf(get_viewport_rect().size.y - 2 * ProgAussehen.RAND_PC - 3 * ProgAussehen.H_KNOPF[1] - 66 - 4 * ProgAussehen.LUFT, 330.0, 820.0) if breit else 330.0
 	_reiter_reihe.columns = 6 if breit else 3
 
 func auf() -> void: kammer.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 func zu() -> void: kammer.render_target_update_mode = SubViewport.UPDATE_DISABLED
 
 func neue_pflanze(id: String, genom := {}, saat := 0) -> void:
+	if sim.spur and sim.spur.tage() > 14: lauf_fertig.emit(sim.spur)
+	sim.spur = null
+	randomize()
 	_sorte = id
 	var s: GrowSorte
 	if id.begins_with("eigen"): 
@@ -114,52 +131,208 @@ func neue_pflanze(id: String, genom := {}, saat := 0) -> void:
 	sim.starte(s, _substrat, _topf, saat, genom)
 	_meldung = ""
 	_probe = ""
-	if tempo <= 0.0:
-		tempo = 3.0
-		for i in 4: _faerbe(_tempo_reihe.get_child(i), i == 2)
+	_bis_reif = false
+	laufe(1)
 	zeige(_jetzt)
 
 func p() -> GrowPflanze: return sim.pflanze if sim.pflanze and is_instance_valid(sim.pflanze) and sim.ernte == null else null
 
 func _process(d: float) -> void:
 	if not is_visible_in_tree(): return
-	if tempo > 0.0 and sim.laeuft_noch():
-		_uhr += minf(d, 0.1) * tempo * 24.0
-		var n := 0
-		var t0 := Time.get_ticks_msec()
-		while _uhr >= 1.0 and n < 48 and Time.get_ticks_msec() - t0 < 24:
-			sim.stunde()
-			_uhr -= 1.0
-			n += 1
-		_uhr = minf(_uhr, 48.0)
+	if richtung != 0 and not _zieht: _bewege(d)
+	if richtung == 1 and not sim.im_rueckblick():
 		# Fertig ist fertig: anhalten, damit niemand die Ernte verpasst.
 		if p() and p().bluete >= 1.03 and not _gewarnt:
 			_gewarnt = true
+			_bis_reif = false
 			_halt("Reif. Jetzt ernten oder weiter zusehen, was passiert.")
 		if p() and p().bluete < 0.5: _gewarnt = false
 	_malen -= d
 	if _malen <= 0.0 and p():
-		_malen = 0.45
+		var t1 := Time.get_ticks_msec()
 		sim.zeichne()
-		kammer.licht(clampf(sim.licht, 60.0, 1500.0) if sim.raum.licht_an() or tempo > 1.0 else 60.0)
+		# Beim Spulen öfter malen, aber nur so oft, wie das Gerät es schafft.
+		_malen = clampf((Time.get_ticks_msec() - t1) * 0.003, 0.07, 0.45) if sim.im_rueckblick() else 0.45
+		kammer.licht(clampf(sim.licht, 60.0, 1500.0) if sim.raum.licht_an() or tempo > 1.0 or sim.im_rueckblick() else 60.0)
 		kammer.blick(maxf(0.10, sim.hoehe()))
 	kammer.drehe(kammer._teller.rotation.y + d * 0.25)
 	_anzeige -= d
 	if _anzeige <= 0.0:
-		_anzeige = 0.4
+		_anzeige = 0.15 if sim.im_rueckblick() else 0.4
 		_kopfzeile()
 		frische()
 
 var _gewarnt := false
 func _halt(t: String) -> void:
-	tempo = 0.0
-	for i in 4: _faerbe(_tempo_reihe.get_child(i), i == 0)
+	laufe(0)
 	_meldung = t
+
+# --- Zeit: laufen, spulen, springen ------------------------------------------------------------
+func _bild_knopf(ziel: Node, id: String, tu: Callable, hilfe: String) -> Button:
+	var b := knopf(ziel, "", tu)
+	b.icon = ProgAussehen.bild(id, ProgAussehen.schrift_art("still"))
+	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	b.tooltip_text = hilfe
+	b.set_meta("bild", id)
+	_knoepfe[id] = b
+	return b
+
+func _baue_zeit(ziel: Node) -> void:
+	var v := stil.stapel(4)
+	ziel.add_child(v)
+	_zeit = stil.text("", PAPIER, ProgAussehen.TEXT)
+	v.add_child(_zeit)
+	_leiste = HSlider.new()
+	_leiste.min_value = 0
+	_leiste.max_value = 7
+	_leiste.step = 1
+	_hoehe(_leiste, ProgAussehen.H_REGLER)
+	_leiste.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_leiste.focus_mode = Control.FOCUS_NONE
+	_leiste.scrollable = false
+	_leiste.add_theme_stylebox_override("slider", ProgAussehen.spur(false))
+	for z in ["grabber_area", "grabber_area_highlight"]: _leiste.add_theme_stylebox_override(z, ProgAussehen.spur(true))
+	for z in ["grabber", "grabber_highlight"]: _leiste.add_theme_icon_override(z, ProgAussehen.griff())
+	_leiste.draw.connect(_male_leiste)
+	_leiste.drag_started.connect(func(): _zieht = true)
+	_leiste.drag_ended.connect(func(_x):
+		_zieht = false
+		laufe(0)
+		_angekommen())
+	_leiste.value_changed.connect(func(x):
+		_bis_reif = false
+		_springe(x))
+	v.add_child(_leiste)
+	var g := reihen(ziel, 6)
+	_bild_knopf(g, "tag_zurueck", func(): _schritt(-1), "Ein Tag zurück (Pfeil links)")
+	_bild_knopf(g, "zurueck", func(): laufe(-1 if richtung != -1 else 0), "Zurückspulen")
+	_bild_knopf(g, "halt", func(): laufe(0), "Anhalten (Leertaste)")
+	_bild_knopf(g, "weiter", func(): laufe(1), "Weiter (Leertaste)")
+	_bild_knopf(g, "vor", func(): _vorspulen(), "Zum neuesten Tag, von dort bis zur Ernte")
+	_bild_knopf(g, "tag_vor", func(): _schritt(1), "Ein Tag vor (Pfeil rechts)")
+	_tempo_reihe = auswahl(ziel, GAENGE, tempo, func(x): tempo = x, 3)
+	_neu_ab = knopf(ziel, "Ab hier neu weiterwachsen", func(): _greife_ein(true), "handeln")
+	_neu_ab.visible = false
+
+func laufe(r: int) -> void:
+	if r != 1: _bis_reif = false
+	richtung = r
+	_spul = sim.tag
+	_uhr = 0.0
+	for id in _knoepfe:
+		var an: bool = (id == "halt" and r == 0) or (id == "weiter" and r == 1 and not _bis_reif) or (id == "zurueck" and r == -1) or (id == "vor" and _bis_reif)
+		_faerbe(_knoepfe[id], an)
+		_knoepfe[id].icon = ProgAussehen.bild(id, ProgAussehen.schrift_art("gewaehlt" if an else "still"))
+	if r == 0: _angekommen()
+
+# Beim Spulen durch Vergangenes zeigt das Zelt die gesicherten Tage. Am neuesten Tag wächst sie weiter.
+func _bewege(d: float) -> void:
+	if sim.im_rueckblick() or richtung < 0:
+		_spul = clampf(_spul + minf(d, 0.4) * tempo * richtung, 0.0, sim.letzter_tag())
+		if int(_spul) != int(sim.tag) or _spul >= sim.letzter_tag(): _springe(_spul)
+		if richtung < 0 and _spul <= 0.0: laufe(0)
+		elif richtung > 0 and not sim.im_rueckblick(): _angekommen()
+		return
+	if not sim.laeuft_noch(): return
+	_uhr += 48.0 if _bis_reif else minf(d, 0.1) * tempo * 24.0
+	var n := 0
+	var t0 := Time.get_ticks_msec()
+	while _uhr >= 1.0 and n < 96 and Time.get_ticks_msec() - t0 < (40 if _bis_reif else 24):
+		sim.stunde()
+		_uhr -= 1.0
+		n += 1
+		if _bis_reif and (p() == null or p().bluete >= 1.03): break
+	_uhr = minf(_uhr, 48.0)
+	# Im Zelt ist der Zufall je Stunde festgelegt. Alles andere im Programm soll wieder würfeln.
+	if n > 0: randomize()
+
+func _springe(t: float) -> void:
+	sim.gehe_zu(t)
+	_malen = 0.0
+	_anzeige = 0.0
+
+# Zeit steht: Regler und Listen zeigen jetzt die Werte von diesem Tag.
+func _angekommen() -> void:
+	_meldung = ""
+	if _inhalt and _jetzt in ["steuern", "anteil", "tiere", "duft"]: zeige(_jetzt)
+
+func _schritt(n: int) -> void:
+	laufe(0)
+	if n > 0 and not sim.im_rueckblick():
+		if sim.laeuft_noch():
+			for i in 24: sim.stunde()
+			randomize()
+			_malen = 0.0
+			_anzeige = 0.0
+	else: _springe(clampf(floorf(sim.tag + 0.001) + n if n > 0 or absf(sim.tag - roundf(sim.tag)) < 0.02 else floorf(sim.tag), 0.0, sim.letzter_tag()))
+	_angekommen()
+
+func _vorspulen() -> void:
+	if sim.im_rueckblick():
+		_springe(sim.letzter_tag())
+		laufe(0)
+		return
+	if p() == null or p().bluete >= 1.03: return
+	_bis_reif = true
+	laufe(1)
+	_meldung = "Spult vor, bis sie reif ist."
+
+func zeige_tag(s: GrowSpur, t: float) -> void:
+	if s != sim.spur and sim.spur: lauf_fertig.emit(sim.spur)
+	sim.oeffne(s, t)
+	sim.auto_giessen = true
+	laufe(0)
+	_malen = 0.0
+	zeige(_jetzt)
+	_meldung = "Tag %d aus der Auswertung." % int(sim.tag)
+
+# Wer in der Vergangenheit etwas ändert, fängt von dort neu an. Der alte Verlauf bleibt zum Vergleichen.
+func _greife_ein(weiter := false) -> void:
+	if not sim.im_rueckblick(): return
+	var alt := sim.ab_hier_neu()
+	sim.spur.name = "%s, neu ab Tag %d" % [alt.name.get_slice(", neu ab", 0), int(sim.tag)]
+	lauf_fertig.emit(alt)
+	_gewarnt = false
+	_malen = 0.0
+	if weiter: laufe(1)
+	_meldung = "Ab Tag %d neu. Der alte Verlauf steht in der Auswertung." % int(sim.tag)
+
+func _zeige_zeit() -> void:
+	var l := sim.letzter_tag()
+	# Wird die Leiste kürzer, meldet sie sonst einen neuen Wert und die Zeit springt.
+	_leiste.set_block_signals(true)
+	_leiste.max_value = maxf(7.0, floorf(l))
+	_leiste.set_block_signals(false)
+	if not _zieht: _leiste.set_value_no_signal(floorf(sim.tag + 0.001))
+	var zurueck_ := sim.im_rueckblick()
+	_zeit.text = "Tag %d von %d, Rückblick" % [int(sim.tag + 0.001), int(l)] if zurueck_ else "Tag %d, heute" % int(sim.tag + 0.001)
+	_neu_ab.visible = zurueck_ and richtung == 0
+	_leiste.queue_redraw()
+
+# Über der Leiste: ab wann sie blüht und an welchen Tagen etwas war.
+func _male_leiste() -> void:
+	if sim.spur == null: return
+	var g := ProgAussehen.griff().get_width() * 0.5
+	var breite := _leiste.size.x - 2.0 * g
+	var y := _leiste.size.y * 0.5 - 17.0
+	var x := func(t: float) -> float: return g + breite * clampf(t / _leiste.max_value, 0.0, 1.0)
+	var ab := sim.spur.bluete_ab()
+	if ab >= 0: _leiste.draw_rect(Rect2(x.call(ab), y + 1.0, x.call(sim.letzter_tag()) - x.call(ab), 4), ProgAussehen.K_BLUETE)
+	for e in sim.spur.ereignisse: if e[1] != "warnung": _leiste.draw_rect(Rect2(x.call(e[0]) - 2.5, y - 3.0, 5, 10), ProgDiagramm.farbe_von(e[1]))
+
+func taste(k: Key) -> bool:
+	match k:
+		KEY_SPACE: laufe(0 if richtung != 0 else 1)
+		KEY_LEFT: _schritt(-1)
+		KEY_RIGHT: _schritt(1)
+		_: return false
+	return true
 
 func _kopfzeile() -> void:
 	if sim.ernte: _oben.text = "%s\nGeerntet, trocknet" % sim.sorte.name if not sim.ernte.ist_trocken() else "%s\nTrocken" % sim.sorte.name
 	elif p(): _oben.text = "%s\nTag %d, %s" % [sim.sorte.name, int(sim.tag), p().phase()]
 	_unten.text = _meldung
+	_zeige_zeit()
 
 func zeige(id: String) -> void:
 	_jetzt = id
@@ -218,7 +391,7 @@ func _zustand() -> void:
 	zeile(w, "Wasser im Topf", func(): return "%d %%" % roundi(p().wasser) if p() else "")
 	zeile(w, "pH und EC im Topf", func(): return "%s und %s" % [GrowStil.komma(p().ph), GrowStil.komma(p().ec_wirkt())] if p() else "")
 	zeile(w, "VPD", func(): return "%s kPa" % GrowStil.komma(sim.raum.vpd(), 2) if p() else "")
-	zeile(w, "Strom bisher", func(): return "%d kWh" % roundi(sim.raum.kwh))
+	zeile(w, "Lampenstrom bisher", func(): return "%s kWh" % GrowStil.komma(sim.spur.strom(int(sim.tag)), 0 if sim.tag > 40.0 else 1) if sim.spur else "")
 
 # --- Steuern ----------------------------------------------------------------------------
 func _steuern() -> void:
@@ -231,31 +404,36 @@ func _steuern() -> void:
 		knopf(g, "Runterbinden", func(): _tu(func(): return p().binde_runter(), "Alle Triebe flach gelegt."))
 		knopf(g, "Unten putzen", func(): _tu(func(): return p().putze_unten(), "Schwache Triebe unten weg.", "Geht nur einmal und nicht bei kleinen Pflanzen."))
 		knopf(g, "In die Blüte", func():
+			_greife_ein()
+			_hand("In die Blüte geschickt")
 			sim.auto_klima = false
 			sim.in_bluete_schicken()
 			_meldung = "Licht auf 12 Stunden gestellt."
 			zeige("steuern"))
 		knopf(h, "Ernten", func():
 			if p() and p().bluete >= 0.5:
+				_greife_ein()
 				sim.schneide()
+				if sim.spur: lauf_fertig.emit(sim.spur)
 				kammer.licht(200.0)
 				zeige("anteil")
 			else: _meldung = "Es gibt noch nichts zu ernten.", "handeln")
 		var a := kasten(_inhalt, "Umgebung")
 		auswahl(a, [[true, "Von selbst"], [false, "Ich stelle ein"]], sim.auto_klima, func(x):
+			_greife_ein()
 			sim.auto_klima = x
 			zeige("steuern"), 2)
 		if sim.auto_klima: a.add_child(text("Licht, Luft und Dünger passen sich der Phase an.", LEISE))
 		else:
-			regler(a, "Licht an der Spitze", 50, 1800, 10, sim.licht, func(x): return "%d µmol" % x, func(x): sim.licht = x)
-			regler(a, "Licht am Tag", 8, 24, 0.5, sim.lichtstunden, func(x): return "%s Stunden" % GrowStil.komma(x, 1), func(x): sim.lichtstunden = x)
-			regler(a, "Temperatur", 12, 38, 0.5, sim.temp, func(x): return "%s Grad" % GrowStil.komma(x, 1), func(x): sim.temp = x)
-			regler(a, "Luftfeuchte", 25, 90, 1, sim.feuchte, func(x): return "%d %%" % x, func(x): sim.feuchte = x)
-			regler(a, "Dünger im Wasser", 0, 8, 0.1, sim.ec, func(x): return "EC %s" % GrowStil.komma(x), func(x): sim.ec = x)
-			regler(a, "pH im Wasser", 4.5, 8.5, 0.1, sim.ph, func(x): return GrowStil.komma(x), func(x): sim.ph = x)
+			regler(a, "Licht an der Spitze", 50, 1800, 10, sim.licht, func(x): return "%d µmol" % x, func(x): _stelle_ein("licht", x))
+			regler(a, "Licht am Tag", 8, 24, 0.5, sim.lichtstunden, func(x): return "%s Stunden" % GrowStil.komma(x, 1), func(x): _stelle_ein("lichtstunden", x))
+			regler(a, "Temperatur", 12, 38, 0.5, sim.temp, func(x): return "%s Grad" % GrowStil.komma(x, 1), func(x): _stelle_ein("temp", x))
+			regler(a, "Luftfeuchte", 25, 90, 1, sim.feuchte, func(x): return "%d %%" % x, func(x): _stelle_ein("feuchte", x))
+			regler(a, "Dünger im Wasser", 0, 8, 0.1, sim.ec, func(x): return "EC %s" % GrowStil.komma(x), func(x): _stelle_ein("ec", x))
+			regler(a, "pH im Wasser", 4.5, 8.5, 0.1, sim.ph, func(x): return GrowStil.komma(x), func(x): _stelle_ein("ph", x))
 		var b := kasten(_inhalt, "Gießen und Plagen")
-		auswahl(b, [[true, "Gießt von selbst"], [false, "Ich gieße"]], sim.auto_giessen, func(x): sim.auto_giessen = x, 2)
-		auswahl(b, [[false, "Keine Plagen"], [true, "Plagen kommen"]], sim.plagen_kommen, func(x): sim.plagen_kommen = x, 2)
+		auswahl(b, [[true, "Gießt von selbst"], [false, "Ich gieße"]], sim.auto_giessen, func(x): _stelle_ein("auto_giessen", x), 2)
+		auswahl(b, [[false, "Keine Plagen"], [true, "Plagen kommen"]], sim.plagen_kommen, func(x): _stelle_ein("plagen_kommen", x), 2)
 	else: _trocknen(kasten(_inhalt, "Trocknen"))
 	var n := kasten(_inhalt, "Neue Pflanze")
 	var w := []
@@ -268,10 +446,27 @@ func _steuern() -> void:
 	regler(n, "Topf", 3, 50, 1, _topf, func(x): return "%d Liter" % x, func(x): _topf = x)
 	knopf(n, "Einpflanzen", func(): neue_pflanze(_sorte), "handeln")
 
+func _hand(t: String) -> void: if sim.spur and t != "Gegossen": sim.spur.merke(sim.tag, "hand", t)
+
+# Regler gelten sofort. In die Auswertung kommt nur, wo sie am Ende stehen, nicht jeder Zwischenschritt.
+func _stelle_ein(was: String, x) -> void:
+	_greife_ein()
+	sim.set(was, x)
+	if sim.spur == null: return
+	var wort: String = {"licht": "Licht auf %d µmol", "lichtstunden": "Licht auf %s Stunden", "temp": "Temperatur auf %s Grad", "feuchte": "Luftfeuchte auf %d %%", "ec": "Dünger auf EC %s", "ph": "Gießwasser auf pH %s"}.get(was, "")
+	if wort == "": return
+	var kurz := wort.get_slice(" auf", 0)
+	var e: Array = sim.spur.ereignisse
+	if not e.is_empty() and String(e[-1][2]).begins_with(kurz) and sim.tag - float(e[-1][0]) < 0.5: e.pop_back()
+	sim.spur.merke(sim.tag, "hand", wort % (roundi(x) if "%d" in wort else GrowStil.komma(x)))
+
 func _tu(was: Callable, gut: String, schlecht := "") -> void:
 	if p() == null: return
+	_greife_ein()
 	var r = was.call()
-	_meldung = schlecht if r is bool and not r and schlecht != "" else gut
+	var ging: bool = not (r is bool and not r and schlecht != "")
+	_meldung = gut if ging else schlecht
+	if ging: _hand(gut.get_slice(":", 0).trim_suffix("."))
 	_malen = 0.0
 	_anzeige = 0.0
 
@@ -400,6 +595,8 @@ func _tiere() -> void:
 		var i: String = id
 		knopf(g2, GrowPlage.MITTEL[i].name, func():
 			if p() == null: return
+			_greife_ein()
+			_hand(GrowPlage.MITTEL[i].name)
 			var w := p().behandle(i)
 			_meldung = "%s: %s" % [GrowPlage.MITTEL[i].name, "trifft %d %% der Tiere, die meisten Eier überleben." % roundi(w * 100.0) if w > 0.0 else "wirkt gegen nichts, was gerade da ist."]
 			_anzeige = 0.0)
@@ -413,18 +610,54 @@ func _tiere() -> void:
 static func _zahl(x: float) -> String: return GrowStil.tausend(x) if x >= 1.0 or x <= 0.0 else "1"
 
 # --- Verlauf ---------------------------------------------------------------------------------------
-var _alter_verlauf := []
-func _reihe(spalte: int) -> Array:
-	if p(): _alter_verlauf = p().verlauf
-	return _alter_verlauf.map(func(x): return Vector2(x[0], x[spalte]))
-
+# Die zwei wichtigsten Kurven. Antippen springt zu dem Tag. Alles andere steht in der Auswertung.
 func _verlauf() -> void:
 	var a := kasten(_inhalt, "Gewicht ohne Wasser")
-	kurve(a, func(): return [["Blatt", ProgAussehen.K_BLATT, _reihe(1)], ["Stiel", ProgAussehen.K_STIEL, _reihe(2)], ["Wurzel", LEISE, _reihe(3)], ["Blüte", ProgAussehen.K_BLUETE, _reihe(4)]], "g")
-	namen(a, [["Blüte", ProgAussehen.K_BLUETE], ["Blatt", ProgAussehen.K_BLATT], ["Stiel", ProgAussehen.K_STIEL], ["Wurzel", LEISE]])
-	a.add_child(text("In der Blüte wird das Laub weniger. Die Pflanze räumt alte Blätter leer und steckt alles in die Blüten.", LEISE))
-	var b := kasten(_inhalt, "THC und Terpene")
-	kurve(b, func(): return [["THC", ROT, _reihe(5)], ["Terpene", BLAU, _reihe(6).map(func(v): return Vector2(v.x, v.y / 10.0))]], "%")
-	namen(b, [["THC", ROT], ["Terpene", BLAU]])
-	var c := kasten(_inhalt, "Schädlingsdruck")
-	kurve(c, func(): return [["Schädlinge", GELB, _reihe(7).map(func(v): return Vector2(v.x, v.y * 100.0))]], "%", 160)
+	_kurve(a, "g", [["Blüte", ProgAussehen.K_BLUETE, "bluete"], ["Blatt", ProgAussehen.K_BLATT, "blatt"], ["Stiel", ProgAussehen.K_STIEL, "stamm"], ["Wurzel", ProgAussehen.K_WURZEL, "wurzel"]])
+	a.add_child(text("Tipp in die Kurve, um zu diesem Tag zu springen.", LEISE))
+	var b := kasten(_inhalt, "THC")
+	_kurve(b, "%", [["THC", ProgAussehen.K_BLUETE, "thc"]])
+	var c := kasten(_inhalt, "Mehr Diagramme")
+	c.add_child(text("Licht, Luft, Wasser, Dünger, was gebremst hat und der Vergleich mit anderen Grows.", LEISE))
+	knopf(c, "Zur Auswertung", func(): auswerten.emit(), "handeln")
+
+func _kurve(ziel: Node, einheit: String, l: Array) -> void:
+	var h := HFlowContainer.new()
+	h.add_theme_constant_override("h_separation", 20)
+	ziel.add_child(h)
+	var schilder := []
+	for q in l:
+		var z := stil.reihe(8)
+		z.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		h.add_child(z)
+		var f := ColorRect.new()
+		f.color = q[1]
+		f.custom_minimum_size = Vector2(16, 16)
+		f.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		z.add_child(f)
+		var s := stil.text("", PAPIER, ProgAussehen.KLEIN, false, false)
+		z.add_child(s)
+		schilder.append(s)
+	var d := ProgDiagramm.new()
+	d.schrift = stil.textschrift
+	d.einheit = einheit
+	d.custom_minimum_size.y = 230
+	ziel.add_child(d)
+	var maus := [-1.0]
+	var tu := func():
+		if not is_instance_valid(d) or sim.spur == null: return
+		d.linien = l.map(func(q): return {"name": q[0], "farbe": q[1], "punkte": sim.spur.punkte(q[2])})
+		d.ende = maxf(7.0, sim.spur.tage() - 1)
+		d.bluete_ab = sim.spur.bluete_ab()
+		d.marken = sim.spur.ereignisse.filter(func(x): return x[1] != "warnung")
+		d.zeiger = maus[0] if maus[0] >= 0.0 else (sim.tag if sim.im_rueckblick() else -1.0)
+		d.queue_redraw()
+		for i in l.size(): schilder[i].text = "%s %s %s" % [l[i][0], GrowStil.komma(sim.spur.wert(l[i][2], int(d.zeiger) if d.zeiger >= 0.0 else sim.spur.tage() - 1)), einheit]
+	d.zeigt.connect(func(t):
+		maus[0] = t
+		tu.call())
+	d.gewaehlt.connect(func(t):
+		laufe(0)
+		_springe(t))
+	tu.call()
+	_frisch.append(tu)

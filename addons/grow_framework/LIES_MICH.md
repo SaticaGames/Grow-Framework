@@ -1,7 +1,23 @@
-# Grow Framework 4.3.1
+# Grow Framework 4.4
 
 Anbau, Zucht und Haschisch als Addon für Godot 4.3 oder neuer. Es braucht nichts aus einem
 anderen Spiel. Die Recherche dahinter steht in `PFLANZE.md`.
+
+## Neu in 4.4
+
+Nur im Programm (`addons/grow_programm`), für Spiele ändert sich nichts.
+
+- **Zurückspulen** (`ProgSim.foto`, `gehe_zu`, `ab_hier_neu`): Mit `sichern = true` legt die Simulation jeden
+  Tag einen vollen Schnappschuss ab. Mit `fest = true` wächst die Pflanze danach auf die letzte Stelle
+  genauso weiter. `test/spulen.gd` prüft das in Erde, Kokos, Tank und mit Schädlingen.
+- **Aufzeichnung** (`GrowSpur`): 22 Werte je Tag, Ereignisse, was gebremst hat, Auswertung in Worten,
+  Vergleich zweier Grows, Tabelle für Excel.
+- **Auswertung** (`ProgAuswertung`, `ProgDiagramm`): 13 Diagramme mit gemeinsamem Zeiger. Auch Balduins
+  Berichte lassen sich öffnen und ab jedem Tag im Zelt weiterführen.
+
+## Neu in 4.3.1
+
+- Neues Aussehen mit drei Stilen zum Umschalten: Nacht, Tag und Klimagerät (`ProgAussehen.STILE`).
 
 ## Neu in 4.3
 

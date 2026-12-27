@@ -25,7 +25,7 @@ Die Namen dort bleiben, die Werte sind frei. Neue Werte und Funktionen sind erla
     +------------+---------------------------------------------+
 
 - Bezugsgröße 1760 x 990 Einheiten, das Fenster vergrößert alles gleichmäßig.
-- Links stehen immer alle 11 Seiten in vier Gruppen, dazu die eigenen Pflanzen.
+- Links stehen immer alle 12 Seiten in vier Gruppen, dazu die eigenen Pflanzen.
 - Schmal oder hochkant gilt die Handy-Anordnung: 540 breit, eine Spalte, Leiste unten.
 - Kästen verteilen sich auf ein bis drei Spalten, je nach Platz.
 
@@ -39,7 +39,8 @@ Die Namen dort bleiben, die Werte sind frei. Neue Werte und Funktionen sind erla
 | Wissen | Suche und Gebiete | Einträge |
 | Harzbuch | Sammlung in Reihen, ein Stück: Bild | Daten |
 | Rechner | drei Spalten | |
-| Zelt | Pflanze in 3D | Reiter und Kästen |
+| Zelt | Pflanze in 3D, Zeitleiste, Spulknöpfe | Reiter und Kästen |
+| Auswertung | welcher Grow, Vergleich, Tag | Kennzahlen, Text, 13 Diagramme |
 | Grow-Berichte | Balduin, Aufbau, Ernte | Wochen |
 | Versuch, Zucht | Einstellungen | Ergebnis |
 
@@ -56,7 +57,11 @@ Beim Wechsel baut `programm.gd` alle Seiten mit denselben Daten neu auf. Die Pfl
   Diese vier sind Schriftfarben und brauchen auf `GRUND` und `FELD` mindestens 4,5 zu 1.
 - `LEISE`: Nebentext und Quellen.
 - `WICHTIG`: der wichtigste Knopf, er ragt heraus. `WAHL`: gewählt, eingedrückt.
-- `K_BLUETE`, `K_BLATT`, `K_STIEL`: in Kurven und Anteilen überall gleich.
+- `K_BLUETE`, `K_BLATT`, `K_STIEL`, `K_WURZEL`: in Kurven und Anteilen überall gleich. Die Kurven liegen auf
+  `EINGABE`. Die vier sind je Stil ausgerechnet, damit auch Leute mit Rot-Grün-Schwäche sie trennen können
+  (Abstand in OKLab mindestens 15, Kontrast mindestens 3 zu 1). Neue Werte bitte genauso prüfen.
+- In Diagrammen trägt nie der Text die Farbe, sondern ein Kästchen daneben. Durchgezogen ist der gewählte
+  Grow, gestrichelt der Vergleich.
 - `BILDER`: die Symbole der Leisten als 12 x 12 Pixel, `#` ist gesetzt.
 
 ## Regeln
@@ -75,9 +80,10 @@ Beim Wechsel baut `programm.gd` alle Seiten mit denselben Daten neu auf. Die Pfl
     godot --resolution 1600x900 test/bilder_pc.tscn -- zelt  # nur eine Gruppe
     godot --resolution 540x960 test/bilder.tscn              # Handy, nach /tmp/b
     godot --headless test/pc.tscn                            # muss mit 0 Fehler enden
+    godot --resolution 1600x900 test/bilder_stil.tscn        # Zelt und Auswertung in allen Stilen, nach /tmp/s
     godot --resolution 1600x900 test/stil.tscn               # wechselt den Stil per Klick, Bilder nach /tmp/s
 
-Gruppen: `tagebuch hilfe wissen rechner zelt labor`.
+Gruppen: `tagebuch hilfe wissen rechner zelt auswertung labor`.
 
 Arbeite auf einem eigenen Zweig (`ui`), der von `ausbau` abgeht. So kommen sich Aussehen und
 Inhalt nicht in die Quere.
