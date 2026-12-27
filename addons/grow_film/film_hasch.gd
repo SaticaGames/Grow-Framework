@@ -29,6 +29,8 @@ var _rng := RandomNumberGenerator.new()
 # Harzdrüsen auf dem Blatt
 var _dr: Array[Dictionary] = []
 var _dr_kopf: MultiMesh
+var _kopf_stoff: StandardMaterial3D
+var _huelle: StandardMaterial3D
 var _held: Dictionary
 var _held_kopf: Node3D
 var _feld: Node3D
@@ -52,11 +54,7 @@ func _ready() -> void:
 	gesamt = 21.6
 	for k in T: T[k] *= dehnung
 	gesamt *= dehnung
-	_vp.size = Vector2i(int(B / pixel), int(HOCH / pixel))
-	_vp.own_world_3d = true
-	_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	add_child(_vp)
-	_licht()
+	_fenster_auf()
 	for n in ["bud", "feld", "sieb", "presse", "platte"]:
 		var g := Node3D.new()
 		_vp.add_child(g)
@@ -66,6 +64,18 @@ func _ready() -> void:
 	_baue_sieb(_sz.sieb)
 	_baue_presse(_sz.presse)
 	_baue_ende(_sz.platte)
+	_fenster_zu()
+	_texte()
+	_regie()
+
+func _fenster_auf() -> void:
+	_vp.size = Vector2i(int(B / pixel), int(HOCH / pixel))
+	_vp.own_world_3d = true
+	_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(_vp)
+	_licht()
+
+func _fenster_zu() -> void:
 	var tr := TextureRect.new()
 	tr.texture = _vp.get_texture()
 	tr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -76,8 +86,6 @@ func _ready() -> void:
 	tr.material = _mat
 	add_child(tr)
 	_malschicht()
-	_texte()
-	_regie()
 
 # --- Bauteile -------------------------------------------------------------------
 func _licht() -> void:
@@ -278,7 +286,8 @@ func _baue_feld(g: Node3D) -> void:
 		if d.z < -0.45 or d.angle_to(Vector3(0, 1, 0.16)) < 0.13: continue
 		alle.append(d)
 	var stiele := _viele(_feld, _rolle(0.026, 0.05, 1.0, 7), _stoff(Color.WHITE, 0.0, true), alle.size())
-	_dr_kopf = _viele(_feld, _kugel(1.0, 12), _stoff(Color.WHITE, 0.9, true), alle.size())
+	_kopf_stoff = _stoff(Color.WHITE, 0.9, true)
+	_dr_kopf = _viele(_feld, _kugel(1.0, 12), _kopf_stoff, alle.size())
 	for i in alle.size():
 		var d := alle[i]
 		var fuss := d * R + Vector3(0, -R, 0)
@@ -300,6 +309,7 @@ func _baue_feld(g: Node3D) -> void:
 	var huelle := _stoff(Color(1.0, 0.90, 0.66, 0.30), 1.0)
 	huelle.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	huelle.rim_enabled = true
+	_huelle = huelle
 	huelle.rim = 0.9
 	_netz(_held_kopf, _kugel(0.165, 22), huelle)
 	# Unten die Scheibe aus Drüsenzellen, darüber das Harz.
