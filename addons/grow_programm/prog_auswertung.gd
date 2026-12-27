@@ -6,6 +6,7 @@ extends ProgBlick
 signal geaendert
 signal ins_zelt(spur: GrowSpur, tag: float)
 signal zum_zelt
+signal reel(art: Dictionary)
 
 const HOECHSTENS := 8            # so viele Grows werden behalten
 var zelt: ProgSim                # die Pflanze im Zelt, setzt programm.gd
@@ -265,8 +266,14 @@ func _mehr(ziel: Node) -> void:
 		behalte(_a)
 		_stand = ""
 		auf(), "handeln")
-	var kn := knopf(k, "Tabelle für Excel kopieren", func(): pass)
+	if _a.bericht.has("nummer") and ProgReel.kann() >= 0: knopf(k, "Reel machen", func():
+		var nr := int(_a.bericht.nummer)
+		var st := int(_a.bericht.get("stufe", -1))
+		var th := str(_a.bericht.get("thema", ""))
+		reel.emit({"nummer": nr, "plan": GrowBericht.thema(th, nr) if th != "" else GrowBericht.wuerfle(nr, {"stufe": st} if st >= 0 else {}), "ruhig": true}), "handeln")
+	var kn := knopf(k, "Tabelle für Excel", func(): pass)
 	kn.pressed.connect(func():
+		if sichere_datei(_a.name.validate_filename() + ".csv", _a.tabelle()): return
 		if not zeige_text(_a.tabelle(), "Kopier den Text und füg ihn in Excel oder Google Tabellen ein."):
 			DisplayServer.clipboard_set(_a.tabelle())
 			kn.text = "Kopiert")

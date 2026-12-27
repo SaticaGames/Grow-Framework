@@ -35,6 +35,7 @@ var bremse := []              # je Tag, was am meisten gebremst hat
 var tipps := {}               # Bremse -> was hilft
 var ereignisse := []          # [[Tag, Art, Text], ...]   Art: hand, warnung, fehler, gut, neu
 var ende := {}                # {"wie": "ernte" oder "tot", "tag", "gramm"}
+var bericht := {}             # {"nummer", "stufe"}, wenn es ein Grow-Bericht von Balduin ist
 var fotos := []
 var heute := {}               # der Stand vor dem Zurückspulen
 
@@ -214,14 +215,14 @@ func tabelle() -> String:
 func speichern() -> Dictionary:
 	var w := {}
 	for s in SPALTEN: w[s] = Array(werte[s]).map(func(x): return snappedf(x, 0.001 if SPALTEN[s][2] >= 2 else 0.01))
-	return {"name": name, "sorte": sorte, "aufbau": aufbau, "flaeche": flaeche, "ph_gut": ph_gut, "werte": w, "phasen": phasen, "bremse": bremse, "tipps": tipps, "ereignisse": ereignisse, "ende": ende}
+	return {"name": name, "sorte": sorte, "aufbau": aufbau, "flaeche": flaeche, "ph_gut": ph_gut, "werte": w, "phasen": phasen, "bremse": bremse, "tipps": tipps, "ereignisse": ereignisse, "ende": ende, "bericht": bericht}
 
 static func aus(d: Dictionary) -> GrowSpur:
 	var n := GrowSpur.new()
 	for f in ["name", "sorte", "aufbau"]: n.set(f, str(d.get(f, "")))
 	n.flaeche = float(d.get("flaeche", 0.25))
 	for f in ["ph_gut", "phasen", "bremse", "ereignisse"]: if d.get(f) is Array: n.set(f, d[f])
-	for f in ["tipps", "ende"]: if d.get(f) is Dictionary: n.set(f, d[f])
+	for f in ["tipps", "ende", "bericht"]: if d.get(f) is Dictionary: n.set(f, d[f])
 	var w: Dictionary = d.get("werte", {})
 	var lang: int = w.get("hoehe", []).size()
 	for s in SPALTEN:

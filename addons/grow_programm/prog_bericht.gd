@@ -50,9 +50,11 @@ func uebersicht() -> void:
 	h.add_child(v)
 	v.add_child(stil.text(GrowFigur.NAME, GELB, ProgAussehen.KASTENTITEL))
 	v.add_child(text("Führt Woche für Woche durch den Grow.", LEISE))
-	k.add_child(text("Wie viel Erfahrung hat der Grower?"))
+	k.add_child(text("Worum soll es gehen?"))
+	auswahl(k, [["", "Zufall"]] + GrowBericht.THEMEN.keys().map(func(x): return [x, KURZ[x]]), _thema, func(x): _thema = x, 3)
+	k.add_child(text("Wie viel Erfahrung hat der Grower? Gilt nur bei Zufall."))
 	auswahl(k, [[-1, "Zufall"], [0, "Erster Grow"], [1, "Ein paar"], [3, "Alter Hase"]], stufe, func(x): stufe = x, 2)
-	knopf(k, "Bericht schreiben", func(): starte(randi() % 9000 + 1000), "handeln")
+	knopf(k, "Bericht schreiben", _neuer, "handeln")
 	_vergleich()
 	_echte()
 
@@ -66,7 +68,21 @@ func _portrait(miene: String, hoch: int) -> TextureRect:
 	return t
 
 # --- Ein Bericht ------------------------------------------------------------------------------
-func starte(saat: int, plan := {}, echt := {}) -> void:
+const KURZ := {"zuviel_wasser": "Zu nass", "durst": "Zu trocken", "zuviel_duenger": "Zu viel Dünger", "zuwenig_duenger": "Zu wenig Dünger", "hitze": "Hitze", "dunkel": "Zu wenig Licht", "feucht": "Schimmel", "ph": "Falscher pH",
+	"spinnmilben": "Spinnmilben", "blattlaeuse": "Blattläuse", "thripse": "Thripse", "trauermuecken": "Trauermücken", "mehltau": "Mehltau"}
+var _thema := ""
+var _dran := {}          # Thema -> wie viele davon schon dran waren
+func _neuer() -> void:
+	if _thema == "":
+		starte(randi() % 9000 + 1000)
+		return
+	# Der Reihe nach durch die ausgesuchten Nummern, damit nicht zweimal dasselbe kommt.
+	var l: Array = GrowBericht.THEMEN[_thema]
+	var n: int = _dran.get(_thema, 0)
+	_dran[_thema] = n + 1
+	starte(l[n % l.size()], GrowBericht.thema(_thema, l[n % l.size()]), {}, _thema)
+
+func starte(saat: int, plan := {}, echt := {}, thema := "") -> void:
 	if plan.is_empty(): plan = GrowBericht.wuerfle(saat, {"stufe": stufe} if stufe >= 0 else {})
 	_nr += 1
 	var ich := _nr
@@ -97,7 +113,8 @@ func starte(saat: int, plan := {}, echt := {}) -> void:
 	bericht.fange_an(plan)
 	var ber := bericht
 	var spur := GrowSpur.new()
-	spur.name = "Balduin Nr. %d" % saat
+	spur.name = "Balduin Nr. %d" % saat if thema == "" else "Balduin: %s (%d)" % [KURZ[thema], saat]
+	if echt.is_empty(): spur.bericht = {"nummer": saat, "stufe": stufe, "thema": thema}
 	var l: GrowLauf = await GrowLauf.laufe(self, kammer._teller, plan, func(x):
 		if _laeuft != ich: x.fertig = true
 		return ber.merke(x), spur)
@@ -154,6 +171,10 @@ func _karte(w: Dictionary) -> void:
 	if not w.probleme.is_empty(): k.add_child(text("Man sieht: %s" % ", ".join(w.probleme), ROT))
 
 signal auswerten(spur: GrowSpur, gegen: GrowSpur)
+signal reel(art: Dictionary)
+var _titel := ""
+var _oben_im_bild := "SATICA"
+var _ruhig := true
 var _spur: GrowSpur
 func _schluss(b: GrowBericht) -> void:
 	var sp := _spur
@@ -175,6 +196,7 @@ func _schluss(b: GrowBericht) -> void:
 		_balken(k, [["Dieser Grow", e.gramm, GELB]] + ([["In echt", float(_echt.gramm), GRUEN]] if _echt.has("gramm") else []) + [["Üblich in Deutschland, drinnen mit Lampe", 35.0, BLAU]])
 		k.add_child(text("Vergleich: %s, %s." % [GrowDaten.QUELLEN.geisenheim.name, GrowDaten.QUELLEN.geisenheim.wer], LEISE))
 	if not _echt.is_empty(): k.add_child(text("Das Modell kennt nur die Eckdaten. Weicht es ab, lag es an etwas, das nicht in den Zahlen steht.", LEISE))
+	_reel(ziel, b.plan, int(b.plan.saat))
 	var hf := b.hauptfehler()
 	if not hf.is_empty():
 		var x := kasten(ziel, "Was hat es gekostet?")
@@ -197,8 +219,21 @@ func _schluss(b: GrowBericht) -> void:
 			x.add_child(text("Der Fehler hat %d g je Pflanze gekostet." % roundi(g - e.gramm) if g - e.gramm >= 1.0 else "Er hat am Ende kaum etwas ausgemacht."))
 			knopf(x, "Beide in Diagrammen vergleichen", func(): auswerten.emit(sp, s2), "handeln")
 			)
-	knopf(ziel, "Mit Diagrammen auswerten", func(): auswerten.emit(sp, null), "handeln")
-	knopf(ziel, "Noch ein Bericht", func(): starte(randi() % 9000 + 1000))
+	knopf(ziel, "Mit Diagrammen auswerten", func(): auswerten.emit(sp, null))
+	knopf(ziel, "Noch ein Bericht", _neuer)
+
+# Aus dem Bericht wird direkt ein Reel. Die Vorlage ist dieselbe wie in filme/bericht.tscn.
+func _reel(ziel: Node, plan: Dictionary, nummer: int) -> void:
+	var k := kasten(ziel, "Reel daraus machen")
+	if ProgReel.kann() < 0:
+		k.add_child(text("Dieser Browser kann keine Videos rechnen. Chrome, Edge und Safari ab Version 16.4 können es.", LEISE))
+		return
+	k.add_child(text("Hochformat, 1080 x 1920, ohne Ton. Deine Stimme legst du danach darüber.", LEISE))
+	eingabe(k, "Eigener Titel, leer heißt automatisch", _titel, func(t): _titel = t.strip_edges())
+	eingabe(k, "Name oben im Bild", _oben_im_bild, func(t): _oben_im_bild = t.strip_edges())
+	auswahl(k, [[true, "Zeit zum Reden"], [false, "Kurz und schnell"]], _ruhig, func(x): _ruhig = x, 2)
+	knopf(k, "Reel machen", func(): reel.emit({"nummer": nummer, "plan": plan.duplicate(true), "titel": _titel, "name": _oben_im_bild, "ruhig": _ruhig}), "handeln")
+	k.add_child(text("Im Bild steht immer, dass der Grow simuliert ist.", LEISE))
 
 func _balken(ziel: Node, l: Array) -> void:
 	var hoch := 1.0

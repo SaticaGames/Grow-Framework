@@ -1,7 +1,18 @@
-# Grow Framework 4.4
+# Grow Framework 4.5
 
 Anbau, Zucht und Haschisch als Addon für Godot 4.3 oder neuer. Es braucht nichts aus einem
 anderen Spiel. Die Recherche dahinter steht in `PFLANZE.md`.
+
+## Neu in 4.5
+
+Nur im Programm und in der Berichte-Vorlage, für Spiele ändert sich nichts.
+
+- **Reel aus dem Grow-Bericht** (`ProgReel`, `web/reel.js`): Im Browser entsteht direkt eine MP4-Datei
+  (H.264, 1080 x 1920, 30 Bilder je Sekunde), dazu der Text für Instagram. Am PC ohne Browser wird es eine
+  AVI-Datei im Ordner Videos. Der Film läuft nach Bildern: Ein langsames Gerät braucht länger, das Reel ist gleich.
+- **Berichte zu einem Thema** (`GrowBericht.thema`, `THEMEN`): elf Fehler mit ausgesuchten Nummern, bei denen
+  man etwas sieht. `test/bericht_themen.gd` hat sie gesucht.
+- Die Tabelle aus der Auswertung kommt im Artifact als CSV-Datei.
 
 ## Neu in 4.4
 

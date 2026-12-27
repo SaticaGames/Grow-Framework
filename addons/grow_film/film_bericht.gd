@@ -28,28 +28,24 @@ var _bogen: Texture2D       # muss behalten werden, sonst ist es beim Malen scho
 var _zeig_ab := 0.0
 var _mat: ShaderMaterial
 var _alt_h := 0.3
+var _reicht := 0.0         # wie weit die Triebe zur Seite stehen
+var _alt_r := 0.0
 var _saetze := []          # [{"ab", "satz", "was"}]: was die Figur wann sagt
 var _stunde_bei := PackedInt32Array()
+
+signal bereit
+var beschreibung := ""      # der Text zum Reel
 
 func _ready() -> void:
 	GrowZeit.laeuft = false
 	GrowBild.ruhig = true
 	GrowBild.fein = true
-	plan = GrowBericht.wuerfle(nummer)
+	if plan.is_empty(): plan = GrowBericht.wuerfle(nummer)
 	bericht.fange_an(plan)
 	# Erst einmal ganz durchrechnen: Der Film muss vorher wissen, wie es ausgeht.
-	var l := GrowLauf.new()
-	add_child(l)
-	l.beginne(plan)
-	while not l.fertig:
-		l.stunde_weiter()
-		bericht.merke(l)
-		_hoehen.append(l.hoehe())
-	l.free()
-	# Derselbe Grow ohne den größten Fehler: Das zeigt, was er gekostet hat.
-	var hf := bericht.hauptfehler()
-	if not hf.is_empty():
-		ohne = GrowBericht.rechne(self, GrowBericht.ohne(plan, hf.id)).ende.gramm
+	if von_hand: await _rechne_in_ruhe()
+	else: _rechne()
+	if not is_inside_tree(): return
 	_plan_zeiten()
 	kammer.baue(int(B / pixel), int(HOCH / pixel))
 	add_child(kammer)
@@ -71,6 +67,34 @@ func _ready() -> void:
 	_texte()
 	print("Bericht %d: %.0f g (ohne den Fehler %.0f) nach %d Tagen, %s, Hauptfehler %s" % [nummer, bericht.ende.gramm, ohne, bericht.ende.tage, bericht.ende.wie, bericht.hauptfehler().get("id", "keiner")])
 	_regie()
+	bereit.emit()
+
+func _rechne() -> void:
+	var l := GrowLauf.new()
+	add_child(l)
+	l.beginne(plan)
+	while not l.fertig:
+		l.stunde_weiter()
+		bericht.merke(l)
+		_hoehen.append(l.hoehe())
+	l.free()
+	# Derselbe Grow ohne den größten Fehler: Das zeigt, was er gekostet hat.
+	var hf := bericht.hauptfehler()
+	if not hf.is_empty(): ohne = GrowBericht.rechne(self, GrowBericht.ohne(plan, hf.id)).ende.gramm
+
+# Dasselbe in Häppchen, damit das Programm bedienbar bleibt.
+func _rechne_in_ruhe() -> void:
+	var l: GrowLauf = await GrowLauf.laufe(self, self, plan, func(x):
+		_hoehen.append(x.hoehe())
+		return bericht.merke(x))
+	if l == null: return
+	l.free()
+	var hf := bericht.hauptfehler()
+	if hf.is_empty(): return
+	l = await GrowLauf.laufe(self, self, GrowBericht.ohne(plan, hf.id))
+	if l == null: return
+	ohne = l.gramm()
+	l.free()
 
 # Wochen mit einem Ereignis bekommen Zeit zum Lesen, ruhige laufen schnell durch.
 func _plan_zeiten() -> void:
@@ -103,10 +127,13 @@ func _regie() -> void:
 		while lauf.stunden < soll and not lauf.fertig:
 			lauf.stunde_weiter()
 			gewachsen = true
-		if gewachsen: lauf.zeichne()
+		if gewachsen:
+			lauf.zeichne()
+			_reicht = kammer.reicht()
 		for w in bericht.wochen: if t >= w.ab: _woche = w
 	var h := lauf.hoehe() if t >= T.wuchs else 0.12
 	_alt_h = lerpf(_alt_h, maxf(h, 0.16), 0.10) if bild > 0 else 0.3
+	_alt_r = lerpf(_alt_r, _reicht if t >= T.wuchs else 0.0, 0.10)
 	kammer.licht(clampf(lauf.licht, 260.0, 850.0) if t >= T.wuchs else 300.0)
 	kammer.drehe(t * 0.42)
 	_blick(_alt_h)
@@ -117,7 +144,7 @@ func _regie() -> void:
 # darunter spricht die Figur.
 func _blick(h: float) -> void:
 	kammer.blick(h)
-	var v := maxf(1.25, maxf(2.65 * (0.27 + h), (0.55 + h * 1.15) / 0.5625))
+	var v := maxf(1.25, maxf(2.65 * (0.27 + h), maxf(0.55 + h * 1.15, _alt_r * 2.2) / 0.5625))
 	var mitte := v * 370.0 / 1920.0
 	var weit := v * 0.5 / tan(deg_to_rad(kammer.kamera.fov * 0.5))
 	var w := deg_to_rad(12.0)
@@ -309,4 +336,5 @@ func _texte() -> void:
 		"TEXT FÜR DAS TITELBILD", h[0] + ". " + h[1], "", "",
 		"ALT-TEXT", "Pixel-Animation: %s baut eine Cannabispflanze an. Zeitraffer über %d Wochen mit Sprechblasen, am Ende das Ergebnis." % [wer, bericht.wochen.size()], "", "",
 		"VOR DEM POSTEN", "- „Simulierter Grow“ muss im Bild bleiben, sonst halten es Leute für echt.", "- Im Post nichts verkaufen und keine Shops verlinken.", "- In Deutschland sind drei Pflanzen je Erwachsenem und 50 g zu Hause erlaubt."])
-	speichere("bericht_%d_text.txt" % nummer, z)
+	beschreibung = "\n".join(z)
+	if not von_hand: speichere("bericht_%d_text.txt" % nummer, z)

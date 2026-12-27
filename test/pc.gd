@@ -167,6 +167,17 @@ func _ready() -> void:
 	zt._greife_ein()
 	zt.sim.auto_klima = true
 	for i in 24 * 10: zt.sim.stunde()
+	be._thema = "hitze"
+	g.zeige("bericht")
+	be._neuer()
+	while be._spur == null or be._spur.bericht.get("thema", "") != "hitze" or be._spur.ende.is_empty(): await _warte(5)
+	pr("Bericht zum Thema Hitze", be.bericht.hauptfehler().id == "hitze" and be._spur.gramm() > 1.0, "%s, %.0f g" % [be._spur.name, be._spur.gramm()])
+	var art := []
+	be.reel.connect(func(x): art.append(x))
+	g._filmt = true          # ohne Bildschirm keinen Film anfangen
+	for b2 in be.find_children("*", "Button", true, false): if b2.text == "Reel machen" and b2.is_visible_in_tree(): b2.pressed.emit()
+	g._filmt = false
+	pr("Knopf Reel machen", art.size() == 1 and art[0].plan.fehler[0].id == "hitze" and art[0].name == "SATICA")
 	pr("Und lässt sich retten", zt.p().lebt() and zt.sim.spur != be._spur and zt.sim.spur.tage() >= int(mitte) + 10, "%s" % zt.sim.spur.name)
 	var zahl_laeufe := aw.liste.size()
 	# Aussehen wechseln: gleiche Daten, gleiche Pflanze, alle Seiten noch da

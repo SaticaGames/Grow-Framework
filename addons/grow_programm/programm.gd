@@ -164,6 +164,7 @@ func _baue(d: Dictionary) -> void:
 		aw.behalte(s)
 		aw.oeffne(s, gegen)
 		zeige("auswertung"))
+	for x in ["bericht", "auswertung"]: seiten[x].reel.connect(mache_reel)
 	seiten.tagebuch.stil_gewaehlt.connect(wechsle_stil)
 	_verteile(d)
 	_bereit = true
@@ -176,6 +177,24 @@ var _mappe := {}       # Unterseite -> Platz in der Leiste
 var _unter := {}       # Platz in der Leiste -> zuletzt gezeigte Unterseite
 var _teil := ""        # die gezeigte Unterseite
 var _gitter: GridContainer
+
+# --- Reel -------------------------------------------------------------------------------------
+var _filmt := false
+func mache_reel(art: Dictionary) -> void:
+	if _filmt: return
+	_filmt = true
+	seiten[_teil].zu()
+	var r := ProgReel.new()
+	add_child(r)
+	# Im Browser gehört die ganze Leinwand dem Film. Am PC liegt nur die Fortschrittstafel darüber.
+	if OS.has_feature("web"): _haupt.visible = false
+	r.mache(art)
+	await r.fertig
+	_haupt.visible = true
+	_filmt = false
+	# Der Browser stellt die Leinwand erst zurück, wenn das Video gebaut ist. Danach meldet das Fenster sich selbst.
+	_richte()
+	seiten[_teil].auf()
 
 # --- Fenster und Seitenleiste ------------------------------------------------------------------
 # Am PC nicht in Handygröße starten. Wer das Fenster schon selbst gewählt hat, behält es.
@@ -272,6 +291,7 @@ func _markiere() -> void:
 
 # Am Handy steht die Leiste unten, am PC gibt es eine Seitenleiste mit allen Seiten.
 func _richte() -> void:
+	if _filmt: return
 	var breit := _passt_pc()
 	var neu := breit != ProgBlick.breit
 	ProgBlick.breit = breit

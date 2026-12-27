@@ -273,6 +273,12 @@ func namen(ziel: Node, l: Array) -> void:
 	ziel.add_child(h)
 	for x in l: h.add_child(stil.text(x[0], x[1], 0, false, false))
 
+# Eine Datei zum Sichern anbieten. Geht nur, wenn die Seite das darf, sonst false.
+static func sichere_datei(name_: String, inhalt: String) -> bool:
+	if not OS.has_feature("web"): return false
+	var s := JavaScriptBridge.get_interface("window")
+	return s.growSichere != null and bool(s.growSichere(name_, inhalt))
+
 # Text zum Kopieren zeigen. Im Browser macht das die Seite, dort geht Kopieren wie gewohnt.
 static func zeige_text(t: String, satz: String) -> bool:
 	if not OS.has_feature("web") or JavaScriptBridge.get_interface("window").growText == null: return false

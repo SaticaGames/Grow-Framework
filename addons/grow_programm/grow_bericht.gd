@@ -63,6 +63,21 @@ static func wuerfle(saat: int, wunsch := {}) -> Dictionary:
 	return p
 
 
+# Ausgesuchte Nummern, bei denen man den Fehler sieht und er etwas kostet (test/bericht_themen.gd).
+# Falscher pH und Trauermücken fehlen: Im Modell kosten sie so wenig, dass es nichts zu zeigen gibt.
+const THEMEN := {"zuviel_wasser": [8, 22, 23, 5], "durst": [17, 2, 9, 23, 15], "zuviel_duenger": [1, 9, 4, 7], "zuwenig_duenger": [22, 21, 2, 1], "hitze": [22, 3, 24, 17, 15],
+	"dunkel": [1, 15, 23, 16, 22], "feucht": [1, 16, 17, 22], "spinnmilben": [12, 15, 23, 17], "blattlaeuse": [1, 20, 16, 17, 22], "thripse": [4, 17, 3, 15], "mehltau": [5, 1, 16, 12]}
+# Ein Bericht zu einem bestimmten Fehler, für Reels. Genau ein Fehler, spät genug bemerkt, dass man ihn sieht.
+static func thema(id: String, nr: int) -> Dictionary:
+	var r := RandomNumberGenerator.new()
+	r.seed = hash([nr, id, "thema"])
+	var frueh: bool = id in ["zuwenig_duenger", "zuviel_wasser", "dunkel"]
+	var von := roundi(r.randf_range(16.0, 28.0) if frueh else (r.randf_range(52.0, 64.0) if id == "feucht" else r.randf_range(24.0, 44.0)))
+	var w := {"stufe": r.randi_range(0, 1), "fehler": [{"id": id, "von": von, "bis": von + r.randi_range(14, 30)}], "geduld": 30.0}
+	if id in ["zuviel_wasser", "durst", "trauermuecken"]: w["substrat"] = "erde"
+	if id != "mehltau": w["kein_mehltau"] = true
+	return wuerfle(nr, w)
+
 # --- Mitschreiben --------------------------------------------------------------------------
 var plan := {}
 var wochen := []          # [{"woche", "phase", "hoehe", "licht", ..., "satz", "was"}]

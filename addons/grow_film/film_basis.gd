@@ -13,6 +13,8 @@ const GRUND := Color("121612")
 const ROT := Color("ff7d5c")
 
 @export var schluss_nach_film := true
+# Im Programm bestimmt ProgReel, wann das nächste Bild dran ist.
+var von_hand := false
 
 var schrift: Font = load("res://schrift/jersey-15.ttf")
 var _oben: Control
@@ -30,11 +32,18 @@ func _malschicht() -> void:
 	add_child(_oben)
 
 func _process(_d: float) -> void:
+	if von_hand: return
 	if bild / FPS >= gesamt:
 		if schluss_nach_film: get_tree().quit()
 		set_process(false)
 		return
 	_regie()
+	bild += 1
+
+func bilder() -> int: return ceili(gesamt * FPS)
+func schritt() -> void:
+	_regie()
+	if _oben: _oben.queue_redraw()
 	bild += 1
 
 func zeit() -> float: return bild / FPS

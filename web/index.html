@@ -25,6 +25,7 @@ canvas{display:block;position:fixed;inset:0;outline:none}
 <canvas id="canvas" tabindex="-1">Dein Browser kann das Programm nicht anzeigen.</canvas>
 <div id="laden"><b>Grow-Programm</b><div id="bahn"><i></i></div><div id="wort">Lädt, etwa 36 MB</div></div>
 <div id="blatt"><p id="blattwort"></p><textarea id="blatttext" autocapitalize="off" spellcheck="false" aria-label="Sicherung"></textarea><div><button id="blattzu">Schließen</button><button id="blattan" class="an"></button></div></div>
+<script src="reel.js"></script>
 <script src="index.js"></script>
 <script>
 {
@@ -109,7 +110,7 @@ window.growTextDaten = '';
 }
 const wort = document.getElementById('wort'), balken = document.querySelector('#bahn i'), laden = document.getElementById('laden');
 const fehler = e => { laden.style.display = 'flex'; wort.textContent = 'Es startet nicht: ' + (e && e.message || e); };
-const engine = new Engine({ args: [], canvasResizePolicy: 2, executable: 'index', experimentalVK: true, fileSizes: { 'index.pck': 1257792, 'index.wasm': 35376909 }, focusCanvas: true, gdextensionLibs: [], unloadAfterInit: false });
+const engine = new Engine({ args: [], canvasResizePolicy: 2, executable: 'index', experimentalVK: true, fileSizes: { 'index.pck': 1269776, 'index.wasm': 35376909 }, focusCanvas: true, gdextensionLibs: [], unloadAfterInit: false });
 engine.startGame({ onProgress: (a, b) => { if (b > 0) { balken.style.width = Math.min(100, a / b * 100) + '%'; if (a >= b) wort.textContent = 'Startet gleich'; } } })
   .then(() => { laden.style.display = 'none'; }, fehler);
 }

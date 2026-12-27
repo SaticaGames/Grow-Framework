@@ -22,7 +22,7 @@ Am PC stehen alle Seiten in einer Leiste links, der Inhalt in bis zu drei Spalte
 Strg+F springt in die Suche, F11 macht das Bild voll. Am Handy bleibt es eine Spalte mit Leiste unten.
 Das Aussehen steht in einer Datei, Anleitung: [UI.md](addons/grow_programm/UI.md)
 
-Die Webseite dazu liegt in `web/index.html` (Fotos, Sicherung, geteilter Motor).
+Die Webseite dazu liegt in `web/index.html` und `web/reel.js` (Fotos, Sicherung, geteilter Motor).
 
 ## Einbauen
 
@@ -55,6 +55,9 @@ Licht, Dünger und Zelt sind gerechnet. Hasch ist eine vereinfachte Erklärung, 
 Kurven ein Modell.
 
 ## Grow-Berichte
+
+Im Programm macht der Knopf **Reel machen** aus jedem Bericht ein fertiges Video im Hochformat, im Browser als MP4.
+Mit Editor geht es wie bisher über `filme/bericht.tscn`.
 
 `GrowBericht` würfelt einen Grower mit Zelt, Lampe, Erfahrung und Fehlern, `GrowLauf` rechnet seine
 Pflanze Stunde für Stunde. Vorlage für den Aufbau sind Grow-Tagebücher, die Zahlen zum Abgleich
