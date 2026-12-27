@@ -1,0 +1,313 @@
+class_name FilmBericht
+extends FilmBasis
+# Vorlage "Grow-Bericht": Eine Figur baut an, macht Fehler und erntet. Jede Nummer gibt einen
+# anderen Film, dieselbe Nummer immer denselben. Die Pflanze ist gerechnet, der Grower erfunden.
+#
+# Welche Nummern sich lohnen, zeigt test/bericht_suche.gd: Es sucht Berichte mit einer guten Geschichte.
+
+const HOCH := 1920.0
+@export var name_im_bild := "SATICA"
+## Nummer des Berichts. Andere Nummer, anderer Grow
+@export var nummer := 1704
+@export_enum("balduin", "bruno", "xill") var figur := "balduin"
+## Sekunden für eine Woche, in der etwas passiert
+@export_range(1.0, 5.0, 0.1) var ereignis_sekunden := 2.4
+## Sekunden für eine ruhige Woche
+@export_range(0.2, 2.0, 0.05) var ruhig_sekunden := 0.45
+@export_range(1, 4) var pixel := 2
+## Eigener Haken, leer = automatisch
+@export var haken := ""
+
+var plan := {}
+var bericht := GrowBericht.new()
+var kammer := ProgKammer.new()
+var lauf: GrowLauf
+var ohne := -1.0           # Ertrag ohne den größten Fehler, -1 = es gab keinen
+var _hoehen := PackedFloat32Array()
+var _woche := {}
+var _bogen: Texture2D       # muss behalten werden, sonst ist es beim Malen schon weg
+var _zeig_ab := 0.0
+var _mat: ShaderMaterial
+var _alt_h := 0.3
+var _saetze := []          # [{"ab", "satz", "was"}]: was die Figur wann sagt
+var _stunde_bei := PackedInt32Array()
+
+func _ready() -> void:
+	GrowZeit.laeuft = false
+	GrowBild.ruhig = true
+	GrowBild.fein = true
+	plan = GrowBericht.wuerfle(nummer)
+	bericht.fange_an(plan, figur)
+	# Erst einmal ganz durchrechnen: Der Film muss vorher wissen, wie es ausgeht.
+	var l := GrowLauf.new()
+	add_child(l)
+	l.beginne(plan)
+	while not l.fertig:
+		l.stunde_weiter()
+		bericht.merke(l)
+		_hoehen.append(l.hoehe())
+	l.free()
+	# Derselbe Grow ohne den größten Fehler: Das zeigt, was er gekostet hat.
+	var hf := bericht.hauptfehler()
+	if not hf.is_empty():
+		ohne = GrowBericht.rechne(self, GrowBericht.ohne(plan, hf.id)).ende.gramm
+	_plan_zeiten()
+	kammer.baue(int(B / pixel), int(HOCH / pixel))
+	add_child(kammer)
+	kammer._kiste(Vector3(9.0, 0.03, 9.0), Vector3(0, -0.0156, 2.0), kammer._stoff(Color(0.17, 0.19, 0.18)))
+	lauf = GrowLauf.new()
+	kammer.stelle_hinein(lauf)
+	lauf.beginne(plan)
+	var tr := TextureRect.new()
+	tr.texture = kammer.get_texture()
+	tr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr.size = Vector2(B, HOCH)
+	_mat = ShaderMaterial.new()
+	_mat.shader = load("res://addons/grow_film/raster.gdshader")
+	tr.material = _mat
+	add_child(tr)
+	_malschicht()
+	_oben.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_texte()
+	print("Bericht %d: %.0f g (ohne den Fehler %.0f) nach %d Tagen, %s, Hauptfehler %s" % [nummer, bericht.ende.gramm, ohne, bericht.ende.tage, bericht.ende.wie, bericht.hauptfehler().get("id", "keiner")])
+	_regie()
+
+# Wochen mit einem Ereignis bekommen Zeit zum Lesen, ruhige laufen schnell durch.
+func _plan_zeiten() -> void:
+	T = {"haken": 0.0, "wuchs": 2.8}
+	_stunde_bei.clear()
+	_saetze.clear()
+	var ab := 0
+	for w in bericht.wochen:
+		var bis := mini(_hoehen.size(), int(w.woche) * 168)
+		var wichtig := String(w.was).begins_with("an:") or String(w.was).begins_with("aus:")
+		var d := ereignis_sekunden if wichtig else (1.6 if w.woche == 1 or w.was in ["bluete_start", "toppen"] else ruhig_sekunden)
+		var n := maxi(1, roundi(d * FPS))
+		w["ab"] = T.wuchs + _stunde_bei.size() / FPS
+		# Ein ruhiger Satz kommt nur, wenn der vorige lange genug zu lesen war.
+		var letzter: Dictionary = _saetze[-1] if not _saetze.is_empty() else {"ab": -9.0}
+		if w.satz != "" and (d > ruhig_sekunden or w.ab - letzter.ab > 1.9) and not _saetze.any(func(x): return x.satz == w.satz): _saetze.append({"ab": w.ab, "satz": w.satz, "was": String(w.was)})
+		for k in n: _stunde_bei.append(ab + int((bis - ab) * float(k + 1) / n))
+		ab = bis
+	T["ernte"] = T.wuchs + _stunde_bei.size() / FPS
+	# Was sofort wieder verschwinden würde, sagt sie gar nicht erst.
+	for i in range(_saetze.size() - 2, -1, -1): if _saetze[i + 1].ab - _saetze[i].ab < 1.3: _saetze.remove_at(i)
+	T["fazit"] = T.ernte + 4.2 + _halt() * 0.6
+	gesamt = T.fazit + 3.8
+
+func _regie() -> void:
+	var t := zeit()
+	if t >= T.wuchs and t < T.ernte:
+		var soll := _stunde_bei[clampi(bild - int(T.wuchs * FPS), 0, _stunde_bei.size() - 1)]
+		var gewachsen := false
+		while lauf.stunden < soll and not lauf.fertig:
+			lauf.stunde_weiter()
+			gewachsen = true
+		if gewachsen: lauf.zeichne()
+		for w in bericht.wochen: if t >= w.ab: _woche = w
+	var h := lauf.hoehe() if t >= T.wuchs else 0.12
+	_alt_h = lerpf(_alt_h, maxf(h, 0.16), 0.10) if bild > 0 else 0.3
+	kammer.licht(clampf(lauf.licht, 260.0, 850.0) if t >= T.wuchs else 300.0)
+	kammer.drehe(t * 0.42)
+	_blick(_alt_h)
+	_mat.set_shader_parameter("dunkel", 0.42 * (1.0 - _sanft(T.wuchs - 0.5, T.wuchs, t)) + 0.72 * _sanft(T.ernte - 0.1 + _halt(), T.ernte + 0.4 + _halt(), t))
+	_oben.queue_redraw()
+
+# Topfboden bei Bildzeile 1330, Pflanzenspitze nie höher als etwa 600: Darüber steht Text,
+# darunter spricht die Figur.
+func _blick(h: float) -> void:
+	kammer.blick(h)
+	var v := maxf(1.25, maxf(2.65 * (0.27 + h), (0.55 + h * 1.15) / 0.5625))
+	var mitte := v * 370.0 / 1920.0
+	var weit := v * 0.5 / tan(deg_to_rad(kammer.kamera.fov * 0.5))
+	var w := deg_to_rad(12.0)
+	kammer.kamera.position = Vector3(0, mitte + sin(w) * weit, cos(w) * weit)
+	kammer.kamera.look_at(Vector3(0, mitte, 0))
+
+# --- Malen --------------------------------------------------------------------------------
+func _kasten(r: Rect2, f: Color) -> void:
+	_oben.draw_rect(Rect2(r.position + Vector2(8, 0), r.size - Vector2(16, 0)), f)
+	_oben.draw_rect(Rect2(r.position + Vector2(0, 8), r.size - Vector2(0, 16)), f)
+
+func _figur(x: float, y: float, gross: float, miene: String) -> void:
+	# y ist die Unterkante.
+	if _bogen == null: _bogen = load("res://addons/grow_programm/figuren/%s.png" % figur)
+	_oben.draw_texture_rect_region(_bogen, Rect2(x, y - 112.0 * gross, 96.0 * gross, 112.0 * gross), Rect2(GrowFigur.MIENEN.find(miene) * 96, 0, 96, 112))
+
+# Bricht einen Satz in Zeilen, die passen.
+func _zeilen(t: String, g: int, platz: float) -> PackedStringArray:
+	var l := PackedStringArray()
+	var z := ""
+	for w in t.split(" "):
+		var n := w if z == "" else z + " " + w
+		if _breit(n, g) > platz and z != "":
+			l.append(z)
+			z = w
+		else: z = n
+	if z != "": l.append(z)
+	return l
+
+func _spricht(t: float, ab: float, satz: String) -> String:
+	if t - ab > satz.length() * 0.045 + 0.2: return "blinzelt" if fmod(t, 2.7) < 0.12 else "ruhig"
+	return "redet" if fmod(t - ab, 0.28) < 0.15 else "ruhig"
+
+func _blase(satz: String, ab: float, t: float, f := PAPIER) -> void:
+	var g := 66
+	var l := _zeilen(satz, g, 560.0)
+	if l.size() > 4:
+		g = 56
+		l = _zeilen(satz, g, 570.0)
+	var hoch := l.size() * (g + 6.0) + 44.0
+	var unten := 1530.0
+	var r := Rect2(410, unten - hoch, 620, hoch)
+	var a := clampf((t - ab) / 0.15, 0.0, 1.0)
+	_kasten(r.grow(6), _seh(GRUND, a))
+	_kasten(r, _seh(f, a))
+	_oben.draw_colored_polygon(PackedVector2Array([Vector2(412, unten - 74), Vector2(376, unten - 38), Vector2(412, unten - 34)]), _seh(f, a))
+	var y := r.position.y + g + 8.0
+	for z in l:
+		_text(z, r.position.x + 28, y, g, _seh(GRUND, a))
+		y += g + 6.0
+
+func _oben_dunkel() -> void:
+	var o := _seh(GRUND, 0.88)
+	var u := _seh(GRUND, 0.0)
+	_oben.draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(B, 0), Vector2(B, 520), Vector2(0, 520)]), PackedColorArray([o, o, u, u]))
+
+func _male() -> void:
+	var t := zeit()
+	_oben_dunkel()
+	if name_im_bild != "": _text(name_im_bild, B / 2, 160, 44, LEISE, 1, 6)
+	if t < T.wuchs: _anfang(t)
+	elif t < T.ernte: _waechst(t)
+	elif t < T.fazit: _erntet(t)
+	else: _schluss(t)
+	# Immer im Bild: Das ist kein echter Grow.
+	_text("Simulierter Grow, Figur erfunden", B / 2, 1604, 38, LEISE, 1, 6)
+
+# Der Haken nennt das Thema, keine Pointe.
+const TITEL := {"zuviel_wasser": "Zu viel gegossen", "durst": "Zu wenig gegossen", "zuviel_duenger": "Zu viel Dünger", "zuwenig_duenger": "Zu wenig Dünger", "hitze": "Zu heiß im Zelt", "dunkel": "Zu wenig Licht", "feucht": "Zu feuchte Luft",
+	"spinnmilben": "Spinnmilben", "blattlaeuse": "Blattläuse", "thripse": "Thripse", "trauermuecken": "Trauermücken", "mehltau": "Mehltau", "ph": "Falscher pH-Wert"}
+func _haken() -> PackedStringArray:
+	if haken != "": return PackedStringArray([haken, ""])
+	var f := bericht.hauptfehler()
+	if f.is_empty(): return PackedStringArray(["Vom Samen zur Ernte", "%d Tage im Zeitraffer" % bericht.ende.tage])
+	return PackedStringArray([TITEL[f.id], "Das passiert mit der Pflanze."])
+
+func _anfang(t: float) -> void:
+	var h := _haken()
+	_text(h[0], B / 2, 310, _pass(h[0], 128, 980), PAPIER, 1, 16)
+	if t > 0.7: _text(h[1], B / 2, 420, _pass(h[1], 92, 980), GELB, 1, 14)
+	_figur(B / 2 - 96 * 3.5, 1290, 7.0, _spricht(t, 0.0, "Ein ganzer Satz zum Anfang, lang genug."))
+	_kasten(Rect2(110, 1290, 860, 214), _seh(GRUND, 0.94))
+	var a := "%s, %s" % [GrowFigur.LISTE[figur].name, GrowFigur.LISTE[figur].wer]
+	_text(a, B / 2, 1358, _pass(a, 60, 800), GELB, 1)
+	var b := "%s m² Zelt, %d Watt, %s" % [zahl(plan.m2, 1 if plan.m2 >= 1.0 else 2), plan.watt, "1 Pflanze" if plan.pflanzen == 1 else "%d Pflanzen" % plan.pflanzen]
+	_text(b, B / 2, 1424, _pass(b, 56, 800), PAPIER, 1)
+	var c := "%s, %s" % [String(plan.sorte.name) + (" als Autoflower" if plan.auto else ""), GrowDaten.ERFAHRUNG_NAME[plan.stufe]]
+	_text(c, B / 2, 1482, _pass(c, 48, 800), LEISE, 1)
+
+func _waechst(t: float) -> void:
+	if _woche.is_empty(): return
+	var w := _woche
+	_text("Woche %d" % w.woche, B / 2, 290, 132, PAPIER, 1, 16)
+	var wasser := ", %d-mal gegossen" % w.male if w.male > 0 else ""
+	_text("%s, %d cm%s" % [w.phase, roundi(lauf.hoehe() * 100.0), wasser], B / 2, 370, 60, LEISE, 1, 10)
+	# Leiste mit allen Wochen, Fehler sind rot.
+	var n := bericht.wochen.size()
+	var br := 900.0 / n
+	for i in n:
+		var x: Dictionary = bericht.wochen[i]
+		var f := Color("39443c")
+		if x.woche <= w.woche:
+			f = GELB if x.phase == "Blüte" else Color("8fcf6d")
+			if not x.laeuft.is_empty(): f = ROT
+		_oben.draw_rect(Rect2(90 + i * br, 408, br - 8, 20), f)
+	var ereignis := String(w.was)
+	if ereignis.begins_with("an:") or ereignis.begins_with("aus:"):
+		var an := ereignis.begins_with("an:")
+		var was: String = GrowLauf.FEHLER[ereignis.split(":")[1]]
+		# Ging sie kurz danach ein, war es eben nicht behoben.
+		var zu_spaet: bool = bericht.ende.wie == "tot" and int(bericht.ende.tage) - int(w.tag) < 14
+		var z := ("Fehler: " if an else ("Zu spät bemerkt: " if zu_spaet else "Behoben: ")) + was
+		var g := _pass(z, 72, 900)
+		var bz := _breit(z, g)
+		_kasten(Rect2(B / 2 - bz / 2 - 28, 458, bz + 56, 92), ROT if an or zu_spaet else Color("8fcf6d"))
+		_text(z, B / 2, 526, g, GRUND, 1)
+	var z2 := {}
+	for x in _saetze: if t >= x.ab: z2 = x
+	if not z2.is_empty():
+		var m := GrowFigur.miene(z2.was)
+		_figur(18, 1560, 4.0, m if m == "erschrickt" and fmod(t - z2.ab, 1.2) > 0.6 else _spricht(t, z2.ab, z2.satz))
+		_blase(z2.satz, z2.ab, t)
+
+# Ist sie eingegangen, sieht man sie erst einen Moment lang so, wie sie jetzt aussieht.
+func _halt() -> float: return 1.1 if bericht.ende.wie == "tot" else 0.0
+func _erntet(t: float) -> void:
+	var s: float = t - T.ernte
+	var e := bericht.ende
+	if e.wie == "tot":
+		_text("Eingegangen", B / 2, 330, 150, ROT, 1, 16)
+		_text("an Tag %d" % e.tage, B / 2, 430, 84, PAPIER, 1, 12)
+	else:
+		_text("Ernte nach %d Tagen" % e.tage, B / 2, 300, 92, PAPIER, 1, 14)
+		var hoch := clampf(s / 1.1, 0.0, 1.0)
+		_text("%d g" % roundi(e.gramm * (1.0 - pow(1.0 - hoch, 3.0))), B / 2, 520, 240, GELB, 1, 20)
+		_text("getrocknet, je Pflanze", B / 2, 590, 56, LEISE, 1, 10)
+	if s > 1.3 + _halt() * 0.4:
+		s -= _halt() * 0.4
+		var l := [["Dieser Grow", e.gramm, GELB], ["Üblich in Deutschland", 35.0, BLAU]]
+		if ohne > float(e.gramm) + 1.0: l.insert(1, ["Ohne den Fehler", ohne, Color("8fcf6d")])
+		var gr := 1.0
+		for x in l: gr = maxf(gr, x[1])
+		for i in l.size():
+			var a := clampf((s - 1.3 - i * 0.35) / 0.5, 0.0, 1.0)
+			var y := 710.0 + i * 118.0
+			_text(l[i][0], 90, y, 56, _seh(PAPIER, a))
+			_text("%d g" % roundi(l[i][1]), 990, y, 56, _seh(l[i][2], a), 2)
+			_oben.draw_rect(Rect2(90, y + 18, 900, 30), _seh(Color("2b342e"), a))
+			_oben.draw_rect(Rect2(90, y + 18, 900.0 * l[i][1] / gr * a, 30), _seh(l[i][2], a))
+		_text("Median drinnen mit Lampe, Geisenheim 2025", 90, 1055, 40, _seh(LEISE, clampf((s - 2.0) / 0.4, 0.0, 1.0)), 0, 6)
+	_figur(18, 1560, 4.0, GrowFigur.miene(e.was) if fmod(s, 1.0) > 0.45 else "redet")
+	_blase(e.satz, T.ernte + 0.4, t)
+
+const LEHRE := {"zuviel_wasser": ["Heb den Topf an.", "Erst gießen, wenn er leicht ist."], "durst": ["Heb den Topf an.", "Ist er leicht, braucht sie Wasser."], "zuviel_duenger": ["Erst wenig düngen.", "Braune Spitzen heißen: zu viel."],
+	"zuwenig_duenger": ["Unten gelb?", "Dann fehlt ihr meistens Stickstoff."], "hitze": ["Miss an den Triebspitzen.", "Über 30 Grad kostet Ertrag."], "dunkel": ["Lang und dünn?", "Dann will sie mehr Licht."], "feucht": ["Blüte heißt: Luft trocken halten.", "Unter 55 % und in Bewegung."],
+	"spinnmilben": ["Dreh jede Woche Blätter um.", "Helle Pünktchen sind Milben."], "blattlaeuse": ["Dreh jede Woche Blätter um.", "Klebrige Blätter sind Läuse."], "thripse": ["Dreh jede Woche Blätter um.", "Silbrige Kratzer sind Thripse."], "trauermuecken": ["Lass die Erde oben trocknen.", "Dann bleiben die Mücken weg."], "mehltau": ["Weißer Belag ist kein Staub.", "Blätter weg, Luft bewegen."]}
+# Erste Zeile der Beschreibung: so, wie Leute danach suchen.
+const SUCHE := {"zuviel_wasser": "Cannabis überwässert? Daran erkennst du es, und so rettest du die Pflanze.", "durst": "Cannabis lässt die Blätter hängen: zu wenig Wasser oder zu viel?", "zuviel_duenger": "Cannabis überdüngt: braune Blattspitzen und was dann hilft.",
+	"zuwenig_duenger": "Gelbe Blätter unten an der Cannabispflanze: Stickstoffmangel erkennen.", "hitze": "Zu heiß im Growzelt: Was Hitze mit der Cannabispflanze macht.", "dunkel": "Cannabispflanze zu lang und dünn? Meist fehlt Licht.", "feucht": "Schimmel in der Cannabisblüte: Welche Luftfeuchtigkeit richtig ist.",
+	"spinnmilben": "Spinnmilben an Cannabis erkennen und bekämpfen.", "blattlaeuse": "Blattläuse an Cannabis erkennen und loswerden.", "thripse": "Thripse an Cannabis: silbrige Blätter erkennen.", "trauermuecken": "Trauermücken im Growzelt: Woher sie kommen und was hilft.", "mehltau": "Weißer Belag auf Cannabisblättern: Mehltau erkennen."}
+func _lehre() -> Array:
+	var f := bericht.hauptfehler()
+	return LEHRE[f.id] if not f.is_empty() else ["Gleichmäßig gießen und düngen.", "Mehr braucht sie nicht."]
+
+func _schluss(t: float) -> void:
+	var l := _lehre()
+	_text("Merk dir", B / 2, 270, 64, LEISE, 1, 10)
+	_text(l[0], B / 2, 400, _pass(l[0], 112, 980), PAPIER, 1, 16)
+	if t - T.fazit > 0.6: _text(l[1], B / 2, 505, _pass(l[1], 84, 980), GELB, 1, 14)
+	_figur(B / 2 - 96 * 4.0, 1540, 8.0, _spricht(t, T.fazit, l[0] + l[1]))
+
+func _texte() -> void:
+	var f := bericht.hauptfehler()
+	var wer: String = GrowFigur.LISTE[figur].name
+	var e := bericht.ende
+	var l := _lehre()
+	var h := _haken()
+	var z := PackedStringArray(["INFOS IM BILD (Gesamtlänge %s Sekunden)" % zahl(gesamt), "Das sind nur die Fakten, die im Bild stehen. Kommentare machst du selbst dazu. Die Zeit sagt, wann der Text erscheint.", ""])
+	z.append("%s s   %s. %s" % [zahl(0.0, 1).lpad(5), h[0], h[1]])
+	for x in _saetze: z.append("%s s   %s" % [zahl(x.ab, 1).lpad(5), x.satz])
+	z.append("%s s   %s" % [zahl(T.ernte, 1).lpad(5), "An Tag %d ist sie eingegangen.%s" % [e.tage, " Ohne den Fehler wären es etwa %d Gramm gewesen." % roundi(ohne) if ohne > 1.0 else ""] if e.wie == "tot" else "Nach %d Tagen: %d Gramm.%s Üblich sind in Deutschland etwa 35 je Pflanze." % [e.tage, roundi(e.gramm), " Ohne den Fehler wären es %d gewesen." % roundi(ohne) if ohne > e.gramm + 1.0 else ""]])
+	z.append("%s s   %s %s" % [zahl(T.fazit, 1).lpad(5), l[0], l[1]])
+	var thema: String = SUCHE[f.id] if not f.is_empty() else "Cannabis anbauen, Woche für Woche: Was kommt raus?"
+	z.append_array(["", "", "BESCHREIBUNG (zum Kopieren)", "", thema, "",
+		"Die Pflanze im Video ist gerechnet: Licht, Wasser, Nährstoffe und Klima bestimmen Stunde für Stunde, wie sie wächst. %s ist eine erfundene Figur." % wer, "",
+		"Was du mitnehmen kannst: %s %s" % [l[0], l[1]], "",
+		"Vergleichszahl: Hobbygrower in Deutschland ernten drinnen mit Lampe im Mittel 35 g getrocknet je Pflanze (Median, Hochschule Geisenheim 2025, 159 Befragte, nicht repräsentativ).", "",
+		"Welcher Fehler ist dir beim ersten Mal passiert?", "", "#cannabis #homegrow #eigenanbau #growtagebuch #pflanzenwissen", "", "",
+		"TEXT FÜR DAS TITELBILD", h[0] + ". " + h[1], "", "",
+		"ALT-TEXT", "Pixel-Animation: %s baut eine Cannabispflanze an. Zeitraffer über %d Wochen mit Sprechblasen, am Ende das Ergebnis." % [wer, bericht.wochen.size()], "", "",
+		"VOR DEM POSTEN", "- „Simulierter Grow“ muss im Bild bleiben, sonst halten es Leute für echt.", "- Im Post nichts verkaufen und keine Shops verlinken.", "- In Deutschland sind drei Pflanzen je Erwachsenem und 50 g zu Hause erlaubt."])
+	speichere("bericht_%d_%s_text.txt" % [nummer, figur], z)

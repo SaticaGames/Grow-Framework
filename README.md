@@ -10,12 +10,12 @@ F5 startet `programm.tscn`. Sechs Seiten, alles auf dem Gerät, ohne KI, ohne In
 
 | Seite | Was sie kann |
 |---|---|
-| Tagebuch | Echte Pflanzen eintragen, Fotos, was heute ansteht, Ernten vergleichen |
-| Hilfe | Was hat sie? Wie lange noch? Soll ich toppen, entlauben, umstellen, spülen ...? |
-| Wissen | 116 Einträge zum Suchen, bei jedem steht, wie sicher er ist |
+| Tagebuch | Echte Pflanzen eintragen, Fotos, was heute ansteht, laufender Plan bei Problemen, Ernten vergleichen |
+| Hilfe | Was hat sie? Dann ein Plan mit Terminen und Nachkontrolle, und im Modell: Was bringt es, jetzt zu handeln? Wie lange noch? Soll ich toppen, entlauben, umstellen, spülen ...? |
+| Wissen | 116 Einträge zum Suchen, bei jedem steht, wie sicher er ist. Dazu das Harzbuch: 32 Hasch-Arten und die eigene Sammlung |
 | Rechner | Licht, Lampe, Luft, Strom, Dünger, Ablaufwasser, Trocknen, Kalender, was erlaubt ist |
 | Zelt | Eine Pflanze wachsen lassen, eingreifen, Blatt und Blüte, Duft, Schädlinge, Verlauf |
-| Labor | Zwei Gruppen gegeneinander testen, Sorten kreuzen und auslesen |
+| Labor | Grow-Berichte simulieren, echte Grows von Freunden eintragen und nachbauen, zwei Gruppen gegeneinander testen, Sorten kreuzen und auslesen |
 
 Die Webseite dazu liegt in `web/index.html` (Fotos, Sicherung, geteilter Motor).
 
@@ -39,6 +39,7 @@ Recherche mit Quellen: [PFLANZE.md](addons/grow_framework/PFLANZE.md)
 | `filme/zelt.tscn` | Wo kommt das Licht im Zelt an? | 21 s |
 | `filme/hasch.tscn` | Wie Hasch entsteht | 21 s |
 | `filme/ernte.tscn` | Wann ist sie reif? | 22 s |
+| `filme/bericht.tscn` | Eine Figur baut an, macht Fehler und erntet. Jede Nummer ist ein anderer Film | 20 bis 30 s |
 
 1. Szene öffnen und im Inspektor Werte ändern. Bei Licht und Dünger stehen sie in `vorlagen/`.
 2. Oben rechts die Filmklappe (Movie Maker) einschalten und F6 drücken.
@@ -48,6 +49,19 @@ Recherche mit Quellen: [PFLANZE.md](addons/grow_framework/PFLANZE.md)
 Licht, Dünger und Zelt sind gerechnet. Hasch ist eine vereinfachte Erklärung, bei der Ernte sind die
 Kurven ein Modell.
 
+## Grow-Berichte
+
+`GrowBericht` würfelt einen Grower mit Zelt, Lampe, Erfahrung und Fehlern, `GrowLauf` rechnet seine
+Pflanze Stunde für Stunde. Vorlage für den Aufbau sind Grow-Tagebücher, die Zahlen zum Abgleich
+kommen aus Befragungen (`GrowDaten`, mit Quellen). Es sind keine Berichte, Texte oder Bilder von
+GrowDiaries oder anderen Seiten enthalten.
+
+400 simulierte Grows ergeben 41 g je Pflanze (Median). Befragungen nennen 35 g für Deutschland
+drinnen mit Lampe und 54 g in 18 Ländern. Zeltgrößen, Lampen und Fehlerhäufigkeit sind geschätzt.
+
+Gute Nummern für einen Film findet `godot --headless test/bericht_suche.tscn -- 1000 1200 teuer`.
+Der Hinweis "Simulierter Grow" im Bild soll bleiben.
+
 ## Tests
 
 ```
@@ -56,6 +70,7 @@ godot --headless test/plage.tscn       # Schädlinge gegen gemessene Raten
 godot --headless test/terpene.tscn     # Terpene
 godot --headless test/wissen.tscn      # Suche, Diagnose, Rechner
 godot --headless test/hilfe.tscn       # Tagebuch, Wie lange noch, Soll ich
+godot --headless test/bericht.tscn     # Berichte, Problemlöser, echte Grows, Harzbuch
 godot --headless test/programm.tscn    # jede Sorte bis zur Ernte, jede Seite
 ```
 

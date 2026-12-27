@@ -5,7 +5,7 @@ extends Control
 
 const SEITEN := [["tagebuch", "Tagebuch"], ["hilfe", "Hilfe"], ["wissen", "Wissen"], ["rechner", "Rechner"], ["pflanze", "Zelt"], ["labor", "Labor"]]
 # Seiten, die sich einen Platz in der Leiste teilen.
-const MAPPEN := {"hilfe": [["diagnose", "Was hat sie?"], ["reife", "Wie lange noch?"], ["rat", "Soll ich?"]], "labor": [["versuch", "Versuch"], ["zucht", "Zucht"]]}
+const MAPPEN := {"hilfe": [["diagnose", "Was hat sie?"], ["reife", "Wie lange noch?"], ["rat", "Soll ich?"]], "wissen": [["nachschlag", "Nachschlagen"], ["harzbuch", "Harzbuch"]], "labor": [["bericht", "Berichte"], ["versuch", "Versuch"], ["zucht", "Zucht"]]}
 const DATEI := "user://programm.json"
 var seiten := {}
 var rollen := {}
@@ -40,7 +40,7 @@ func _ready() -> void:
 	_gitter.add_theme_constant_override("h_separation", 4)
 	_gitter.add_theme_constant_override("v_separation", 6)
 	leiste.add_child(_gitter)
-	var neu := {"tagebuch": ProgTagebuch, "reife": ProgReife, "rat": ProgRat, "pflanze": ProgPflanze, "diagnose": ProgDiagnose, "wissen": ProgWissen, "rechner": ProgRechner, "versuch": ProgVersuch, "zucht": ProgZucht}
+	var neu := {"tagebuch": ProgTagebuch, "reife": ProgReife, "rat": ProgRat, "pflanze": ProgPflanze, "diagnose": ProgDiagnose, "nachschlag": ProgWissen, "harzbuch": ProgHarz, "bericht": ProgBericht, "rechner": ProgRechner, "versuch": ProgVersuch, "zucht": ProgZucht}
 	for x in SEITEN:
 		var id: String = x[0]
 		var b := GrowStil.an().knopf(x[1], func(): zeige(id), "still", 60)
@@ -85,7 +85,19 @@ func _ready() -> void:
 	seiten.tagebuch.frage_reife.connect(func(p):
 		seiten.reife.fuer(p)
 		zeige("reife"))
-	seiten.tagebuch.frage_diagnose.connect(func(): zeige("diagnose"))
+	seiten.tagebuch.frage_diagnose.connect(func(p):
+		zeige("diagnose")
+		seiten.diagnose.fuer(p))
+	seiten.diagnose.buch = seiten.tagebuch.buch
+	seiten.bericht.buch = seiten.tagebuch.buch
+	seiten.harzbuch.buch = seiten.tagebuch.buch
+	seiten.diagnose.plan_fertig.connect(func(p):
+		zeige("tagebuch")
+		seiten.tagebuch.zeige(int(p.id)))
+	seiten.tagebuch.hasch_daraus.connect(func(p):
+		zeige("harzbuch")
+		seiten.harzbuch.aus_pflanze(p))
+	for x in ["diagnose", "bericht", "harzbuch"]: seiten[x].geaendert.connect(func(): if _bereit: _sichere())
 	_hole()
 	_bereit = true
 	get_viewport().size_changed.connect(_richte)
@@ -175,7 +187,7 @@ func _auf_regler(o: Vector2) -> bool:
 
 func _sichere() -> void:
 	var f := FileAccess.open(DATEI, FileAccess.WRITE)
-	if f: f.store_string(JSON.stringify({"zucht": seiten.zucht.sichern(), "tagebuch": seiten.tagebuch.buch.speichern()}))
+	if f: f.store_string(JSON.stringify({"zucht": seiten.zucht.sichern(), "tagebuch": seiten.tagebuch.buch.speichern(), "harz": seiten.harzbuch.harz.speichern(), "grows": seiten.bericht.grows.speichern()}))
 
 func _hole() -> void:
 	if not FileAccess.file_exists(DATEI): return
@@ -185,3 +197,7 @@ func _hole() -> void:
 	if d.get("tagebuch") is Array:
 		seiten.tagebuch.buch.laden(d.tagebuch)
 		seiten.tagebuch.liste()
+	seiten.harzbuch.harz.laden(d.get("harz", []))
+	seiten.harzbuch.liste()
+	seiten.bericht.grows.laden(d.get("grows", []))
+	seiten.bericht.uebersicht()

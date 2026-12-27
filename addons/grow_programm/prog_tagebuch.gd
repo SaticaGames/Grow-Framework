@@ -4,7 +4,8 @@ extends ProgBlick
 
 signal geaendert
 signal frage_reife(p: Dictionary)
-signal frage_diagnose
+signal frage_diagnose(p: Dictionary)
+signal hasch_daraus(p: Dictionary)
 var buch := GrowTagebuch.new()
 var _k: VBoxContainer
 var _offen := -1        # id der geöffneten Pflanze
@@ -152,7 +153,50 @@ func zeige(id: int) -> void:
 	_kurven(p)
 	_eintraege(p)
 
+# Der offene Fall: abhaken, was erledigt ist, und zum Termin sagen, ob es geholfen hat.
+func _fall(p: Dictionary) -> void:
+	var f := GrowFall.fall(p)
+	if f.is_empty(): return
+	var h := GrowTagebuch.heute()
+	var k := kasten(_k, "Plan gegen: %s" % GrowDiagnose.URSACHEN[f.ursache].name)
+	k.add_child(text("Seit %s. Nachsehen: %s." % ["heute" if h == int(f.start) else GrowTagebuch.datum(f.start), "jetzt" if GrowFall.soll_pruefen(f, h) else GrowTagebuch.datum(f.pruefe)], LEISE))
+	for s in f.schritte:
+		var x: Dictionary = s
+		if x.fertig: k.add_child(text("Erledigt: %s" % x.text, GRUEN))
+		elif int(x.tag) > h: k.add_child(text("Ab %s: %s" % [GrowTagebuch.datum(x.tag), x.text], LEISE))
+		else:
+			k.add_child(text(x.text))
+			knopf(k, "Erledigt", func():
+				x.fertig = true
+				geaendert.emit()
+				zeige(int(p.id)))
+	k.add_child(text("Daran merkst du, dass es hilft: %s" % GrowFall.PLAN[f.ursache].besser, LEISE))
+	var frage := func(ziel: Node):
+		ziel.add_child(stil.text("Ist es besser geworden?", GELB, 30))
+		var g := reihen(ziel, 3)
+		for a in [["besser", "Ja"], ["gleich", "Wie vorher"], ["schlechter", "Schlimmer"]]:
+			var wort: String = a[0]
+			knopf(g, a[1], func():
+				var r := GrowFall.pruefe(f, wort, h)
+				_meldung = r.satz
+				buch.trage_ein(p, "notiz", 0.0, "%s: %s" % [GrowDiagnose.URSACHEN[f.ursache].name, r.satz])
+				if r.neu != "": GrowFall.eroeffne(p, r.neu, f.rang.slice(1), h)
+				geaendert.emit()
+				zeige(int(p.id)), "handeln")
+	if GrowFall.soll_pruefen(f, h): frage.call(k)
+	else:
+		var r := reihen(k, 2)
+		var frueh := knopf(r, "Schon vorher antworten", func(): pass)
+		frueh.pressed.connect(func():
+			frueh.get_parent().visible = false
+			frage.call(k))
+		knopf(r, "Plan abbrechen", func():
+			GrowFall.schliesse(f, "verworfen", h)
+			geaendert.emit()
+			zeige(int(p.id)))
+
 func _lebt(p: Dictionary) -> void:
+	_fall(p)
 	var h := kasten(_k, "Heute")
 	var l := buch.heute_dran(p)
 	if l.is_empty(): h.add_child(text("Nichts steht an. Schau sie dir trotzdem an.", GRUEN))
@@ -174,7 +218,7 @@ func _lebt(p: Dictionary) -> void:
 	var g2 := reihen(v, 2)
 	if int(p.bluete) < 0: knopf(g2, "Erste weiße Fäden", func(): _sofort(p, "bluete", "Blüte eingetragen. Ab jetzt zählt das Tagebuch die Blütetage."))
 	else: knopf(g2, "Wie lange noch?", func(): frage_reife.emit(p))
-	knopf(g2, "Etwas stimmt nicht", func(): frage_diagnose.emit())
+	knopf(g2, "Etwas stimmt nicht", func(): frage_diagnose.emit(p))
 	knopf(g2, "Geerntet", func(): _sicher("Hast du sie wirklich geerntet?", "Ja, geerntet", func(): _sofort(p, "ernte", "Glückwunsch! Trag das Trockengewicht ein, wenn sie fertig getrocknet ist.")))
 	knopf(g2, "Eingegangen", func(): _sicher("Ist sie wirklich eingegangen?", "Ja, leider", func(): _sofort(p, "tot", "Schade. Schau in die Einträge, oft sieht man hinterher, woran es lag.")))
 
@@ -186,13 +230,22 @@ func _vorbei(p: Dictionary) -> void:
 		if b.gramm > 0.0: k.add_child(stil.text("%s g getrocknet" % GrowStil.komma(b.gramm, 0), GELB, 32))
 		for x in buch.heute_dran(p): k.add_child(text(x[1], _stufe(x[0])))
 		knopf(k, "Trockengewicht eintragen", func(): _form(p, "trocken", "Wie viel getrocknet?", 1, 500, 1, maxf(b.gramm, 30.0), func(x): return "%d g" % x, "Zu Hause erlaubt sind höchstens 50 g getrocknet je erwachsener Person."), "handeln")
+	if p.wie == "ernte": knopf(k, "Hasch daraus gemacht", func(): hasch_daraus.emit(p))
 	knopf(k, "Pflanze löschen", func(): _sicher("%s mit allen Einträgen und Fotos löschen? Das geht nicht rückgängig." % p.name, "Löschen", func():
 		for e in p.eintraege: ProgFoto.weg(e.foto)
 		buch.pflanzen.erase(p)
 		geaendert.emit()
 		liste()))
 
+# Was sie schon hatte und was geholfen hat. Beim nächsten Mal weiß man es dann schneller.
+func _geschichte(p: Dictionary) -> void:
+	var l: Array = p.get("faelle", []).filter(func(f): return f.stand != "offen")
+	if l.is_empty(): return
+	var k := kasten(_k, "Frühere Probleme")
+	for f in l: k.add_child(text("%s: %s" % [GrowDiagnose.URSACHEN[f.ursache].name, "gelöst nach %d Tagen" % maxi(1, int(f.ende) - int(f.start)) if f.stand == "geloest" else "hat nicht geholfen oder abgebrochen"], GRUEN if f.stand == "geloest" else LEISE))
+
 func _kurven(p: Dictionary) -> void:
+	_geschichte(p)
 	for x in [["hoehe", "Höhe", "cm", GRUEN], ["gewicht", "Topfgewicht", "kg", BLAU]]:
 		var w := GrowTagebuch.werte(p, x[0])
 		if w.size() < 2: continue

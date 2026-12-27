@@ -14,6 +14,7 @@ var ph := 6.3
 var auto_giessen := true
 var auto_klima := true         # Licht und Luft passen sich der Phase an, wie es ein guter Grower täte
 var plagen_kommen := false
+var flaeche := 0.25            # Platz je Pflanze in m²
 var sorte: GrowSorte
 var raum: GrowRaum
 var pflanze: GrowPflanze
@@ -50,7 +51,7 @@ func starte(s: GrowSorte, substrat := "erde", topf := 11.0, saat := 0, genom := 
 	pflanze.realismus = GrowPflanze.Realismus.BOTANISCH
 	pflanze.substrat = GrowSubstrat.nach(substrat)
 	pflanze.topf_liter = topf
-	pflanze.standflaeche = 0.25
+	pflanze.standflaeche = flaeche
 	pflanze.feminisiert = true
 	pflanze.saat = saat if saat > 0 else randi() % 99999 + 1
 	if not genom.is_empty(): pflanze.genom = genom.duplicate(true)

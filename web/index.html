@@ -69,6 +69,23 @@ window.growFoto = () => {
   f.oncancel = () => f.remove();
   f.click();
 };
+// Sicherung aus der Harzbuch-App lesen. Fotos bleiben draußen, sie wären zu groß. Nichts wird hochgeladen.
+window.growDateiDaten = '';
+window.growDatei = () => {
+  const f = document.createElement('input');
+  f.type = 'file'; f.accept = '.json,application/json'; f.id = 'growdatei'; f.style.display = 'none';
+  document.body.appendChild(f);
+  f.onchange = async () => {
+    try {
+      const j = JSON.parse(await f.files[0].text());
+      delete j.fotos; delete j.konto;
+      window.growDateiDaten = JSON.stringify(j);
+    } catch (e) { window.growDateiDaten = 'fehler'; }
+    f.remove();
+  };
+  f.oncancel = () => f.remove();
+  f.click();
+};
 // Sicherung vom Tagebuch: mit Text zum Kopieren, ohne Text zum Einfügen.
 window.growTextDaten = '';
 {
@@ -76,9 +93,9 @@ window.growTextDaten = '';
   for (const t of ['keydown', 'keyup', 'keypress', 'touchstart', 'touchmove', 'touchend', 'pointerdown', 'mousedown', 'paste']) blatt.addEventListener(t, e => e.stopPropagation());
   const zu = d => { blatt.style.display = 'none'; feld.blur(); $('canvas').focus(); window.growTextDaten = d; };
   let geben = false;
-  window.growText = t => {
+  window.growText = (t, satz) => {
     geben = !!t; feld.value = t; feld.readOnly = geben; blatt.style.display = 'flex';
-    $('blattwort').textContent = geben ? 'Kopier diesen Text und leg ihn in deine Notizen.' : 'Füg hier den Text aus deinen Notizen ein.';
+    $('blattwort').textContent = geben ? (satz || 'Kopier diesen Text und leg ihn in deine Notizen.') : 'Füg hier den Text aus deinen Notizen ein.';
     an.textContent = geben ? 'Kopieren' : 'Wiederherstellen';
     if (!geben) feld.focus();
   };
@@ -92,7 +109,7 @@ window.growTextDaten = '';
 }
 const wort = document.getElementById('wort'), balken = document.querySelector('#bahn i'), laden = document.getElementById('laden');
 const fehler = e => { laden.style.display = 'flex'; wort.textContent = 'Es startet nicht: ' + (e && e.message || e); };
-const engine = new Engine({ args: [], canvasResizePolicy: 2, executable: 'index', experimentalVK: true, fileSizes: { 'index.pck': 649744, 'index.wasm': 35376909 }, focusCanvas: true, gdextensionLibs: [], unloadAfterInit: false });
+const engine = new Engine({ args: [], canvasResizePolicy: 2, executable: 'index', experimentalVK: true, fileSizes: { 'index.pck': 1197040, 'index.wasm': 35376909 }, focusCanvas: true, gdextensionLibs: [], unloadAfterInit: false });
 engine.startGame({ onProgress: (a, b) => { if (b > 0) { balken.style.width = Math.min(100, a / b * 100) + '%'; if (a >= b) wort.textContent = 'Startet gleich'; } } })
   .then(() => { laden.style.display = 'none'; }, fehler);
 }

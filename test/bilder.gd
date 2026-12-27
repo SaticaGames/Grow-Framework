@@ -4,6 +4,10 @@ func _ready() -> void:
 	var g: GrowProgramm = load("res://programm.tscn").instantiate()
 	add_child(g)
 	await _warte(4)
+	if OS.get_cmdline_user_args().has("bericht"):
+		await _berichte(g)
+		get_tree().quit()
+		return
 	# Tagebuch mit Beispielpflanzen
 	var tb: ProgTagebuch = g.seiten.tagebuch
 	g._bereit = false
@@ -54,8 +58,8 @@ func _ready() -> void:
 	g.zeige("diagnose"); await _bild("diagnose")
 	g.seiten.diagnose.d.antworte("punkte_hell", true); g.seiten.diagnose._weiter(); await _bild("diagnose2")
 	g.seiten.diagnose.d.antworte("gespinst", true); g.seiten.diagnose.d.antworte("warm_trocken", true); g.seiten.diagnose._weiter(); await _bild("diagnose3")
-	g.zeige("wissen"); await _bild("wissen")
-	g.seiten.wissen._suche("spinmilben"); await _bild("wissen2")
+	g.zeige("nachschlag"); await _bild("wissen")
+	g.seiten.nachschlag._suche("spinmilben"); await _bild("wissen2")
 	g.zeige("rechner"); await _bild("rechner")
 	g.zeige("zucht"); g.seiten.zucht._kreuze(); g.rollen.labor.scroll_vertical = 700; await _bild("zucht")
 	g.zeige("versuch"); g.seiten.versuch.zahl = 4
@@ -68,3 +72,48 @@ func _bild(n: String) -> void:
 	await get_tree().create_timer(0.7).timeout
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png("/tmp/b/%s.png" % n)
+
+func _berichte(g: GrowProgramm) -> void:
+	g._bereit = false
+	var hh := GrowTagebuch.heute()
+	var tb: ProgTagebuch = g.seiten.tagebuch
+	tb.buch.pflanzen.clear()
+	var p := tb.buch.neue("Links hinten", "Testsorte", false, 11.0, "Erde", 9.0, 62)
+	for i in [8, 6, 5, 4, 3, 2, 1]: GrowTagebuch.fest = hh - i; tb.buch.trage_ein(p, "giessen", 1.5)
+	GrowTagebuch.fest = hh - 20; tb.buch.trage_ein(p, "bluete")
+	GrowTagebuch.fest = -1
+	g.zeige("diagnose"); g.seiten.diagnose.fuer(p); await _bild("d1")
+	g.seiten.diagnose.d.antworte("haengt_schwer", true); g.seiten.diagnose._weiter()
+	for i in 14:
+		var q: GrowDiagnose = g.seiten.diagnose.d
+		if q.sicher() or q.naechste_frage() == "": break
+		q.antworte(q.naechste_frage(), false)
+	g.seiten.diagnose._weiter(); await _bild("d2")
+	g.seiten.diagnose.plan("staunaesse"); await _bild("d3")
+	var kn: Button
+	for b in g.seiten.diagnose.find_children("*", "Button", true, false): if b.is_visible_in_tree() and b.text == "Im Modell durchrechnen": kn = b
+	kn.pressed.emit()
+	while kn.disabled: await get_tree().process_frame
+	g.rollen.hilfe.scroll_vertical = 900; await _bild("d4")
+	GrowFall.eroeffne(p, "staunaesse", ["staunaesse", "wurzelfaeule"], hh - 6)
+	p.faelle[0].schritte[0].fertig = true
+	g.zeige("tagebuch"); tb.liste(); await _bild("t1")
+	tb.zeige(1); await _bild("t2")
+	g.zeige("harzbuch"); g.seiten.harzbuch._seite = "arten"; g.seiten.harzbuch.liste(); await _bild("h1")
+	g.seiten.harzbuch.art("beldia"); await _bild("h2")
+	for x in [["Beldia vom Markt", "Marokko", "Platte", "Hellblond", 5], ["Khardala", "Marokko", "Platte", "Goldbraun", 4], ["Mein erstes Ei", "Eigener Anbau", "Ei", "Dunkelbraun", 6], ["Static", "USA", "Loses Sift", "Hellblond", 5]]: g.seiten.harzbuch.harz.neues({"name": x[0], "land": x[1], "form": x[2], "farbe": x[3], "sterne": x[4], "erhalten": hh - 40, "her": {"sorte": "Testsorte", "pflanze": "Links hinten", "methode": "Trockensieb", "ein": 30.0, "raus": 3.6} if x[1] == "Eigener Anbau" else {}})
+	g.seiten.harzbuch._seite = "sammlung"; g.seiten.harzbuch.liste(); await _bild("h3")
+	g.seiten.harzbuch.zeige(3); await _bild("h4")
+	g.seiten.harzbuch.formular({}); await _bild("h5")
+	g.zeige("bericht"); await _bild("b1")
+	var be: ProgBericht = g.seiten.bericht
+	for x in [[30.0, "lampe"], [42.0, "lampe"], [12.0, "draussen"]]: be.grows.dazu({"gramm": x[0], "wo": x[1], "pflanzen": 3, "m2": 1.0, "watt": 200, "tage": 100, "probleme": ["zuviel_wasser"], "stufe": 0, "lehre": "Weniger gießen."})
+	be.uebersicht(); g.rollen.labor.scroll_vertical = 700; await _bild("b2")
+	be.formular({}); await _bild("b3")
+	be._einer(1); await _bild("b4")
+	be.starte(1052)
+	while be.bericht == null or be.bericht.ende.is_empty(): await get_tree().process_frame
+	await _warte(6)
+	g.rollen.labor.scroll_vertical = 0; await _bild("b5")
+	g.rollen.labor.scroll_vertical = 1500; await _bild("b6")
+	g.rollen.labor.scroll_vertical = 99999; await _bild("b7")

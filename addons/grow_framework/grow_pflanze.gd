@@ -1097,7 +1097,10 @@ func _schritt_botanisch(m: float) -> void :
     var so: Array = r.vpd_soll() if r else [0.7, 1.3]
     if hell: vpd_stress = lerpf(vpd_stress, clampf(maxf(maxf(so[0] - vpd, 0.0) / 0.45, maxf(vpd - so[1], 0.0) / 0.9), 0.0, 1.0), clampf(d * 6.0, 0.0, 1.0))
     var bl_tage: float = maxf(gen("bluete_tage") * 7.0, 20.0)
-    var kraft: float = (1.0 - GrowPlage.druck(befall) * 0.6) * (1.0 - mehltau * 0.35) * (1.0 - faeule * 0.7) * GrowSeuche.faktor(infekt, "wuchs") * b("wuchs") * clampf(gesund * 1.5, 0.2, 1.0)
+    # Wurzeln ohne Luft bremsen das Wachstum schon nach einigen nassen Tagen, lange vor der Fäule.
+    # Dass es so ist, ist gut belegt. Wie stark bei Cannabis, ist geschätzt.
+    var atem: float = 1.0 if tank or boden == null else 1.0 - 0.5 * clampf((boden.nass_tage - 0.7) / 1.5, 0.0, 1.0)
+    var kraft: float = atem * (1.0 - GrowPlage.druck(befall) * 0.6) * (1.0 - mehltau * 0.35) * (1.0 - faeule * 0.7) * GrowSeuche.faktor(infekt, "wuchs") * b("wuchs") * clampf(gesund * 1.5, 0.2, 1.0)
     u["wasser"] = clampf(minf(wassernot * 1.1, saft * 1.25), 0.0, 1.0)
     u["stress"] = stress
     u["kraft"] = kraft

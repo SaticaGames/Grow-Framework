@@ -1,7 +1,21 @@
-# Grow Framework 4.1
+# Grow Framework 4.2
 
 Anbau, Zucht und Haschisch als Addon für Godot 4.3 oder neuer. Es braucht nichts aus einem
 anderen Spiel. Die Recherche dahinter steht in `PFLANZE.md`.
+
+## Neu in 4.2
+
+- **Grow-Berichte** (`GrowBericht`, `GrowLauf`, `ProgBericht`): ein erfundener Grower mit Gewohnheiten
+  und Fehlern, eine gerechnete Pflanze, Woche für Woche mit Bild. Gleiche Nummer, gleicher Bericht.
+- **Drei Figuren** (`GrowFigur`): Balduin Knaster, Bruno und Xill, je fünf Mienen und eigene Sätze.
+- **Film-Vorlage** `filme/bericht.tscn` (`FilmBericht`) macht aus jeder Nummer ein Reel.
+- **Problemlöser** (`GrowFall`): Aus der Diagnose wird ein Plan im Tagebuch mit Schritten, Terminen und
+  Nachkontrolle. Hilft es nicht, kommt die nächste Vermutung. Das Modell rechnet vor, was Handeln bringt.
+- **Echte Grows** (`GrowGrows`, `GrowDaten`): Eckdaten eintragen, mit Befragungen vergleichen, im Modell nachbauen.
+- **Harzbuch** (`GrowHarz`, `ProgHarz`): 32 Hasch-Arten mit Quellen und die eigene Sammlung, samt Übernahme
+  der Sicherung aus der Harzbuch-App.
+- **Kern:** Nasse Erde bremst das Wachstum jetzt nach einigen Tagen, nicht erst, wenn die Wurzeln faulen.
+  Dass es so ist, ist belegt, die Stärke ist geschätzt.
 
 ## Neu in 4.1
 

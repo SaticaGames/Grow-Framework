@@ -106,6 +106,12 @@ func heute_dran(p: Dictionary) -> Array:
 		return l
 	var a := alter(p)
 	var b := bluetetag(p)
+	# Ein laufender Plan geht vor.
+	var f := GrowFall.fall(p)
+	if not f.is_empty():
+		var wo: String = GrowDiagnose.URSACHEN[f.ursache].name
+		if GrowFall.soll_pruefen(f, h): l.append([3, "%s: Ist es besser geworden? Schau nach und antworte." % wo])
+		for x in GrowFall.faellig(f, h).slice(0, 2): l.append([2, "%s: %s" % [wo, x.text]])
 	# Gießen
 	if p.worin != "Wassertank":
 		var g := letzter(p, ["giessen", "duengen"])
@@ -178,7 +184,7 @@ func laden(l) -> bool:
 	for d in l:
 		if not d is Dictionary or not d.has("start") or not d.has("name"): continue
 		var p := {"id": neu.size() + 1, "name": str(d.name).left(60), "sorte": str(d.get("sorte", "")).left(60), "auto": bool(d.get("auto", false)), "topf": float(d.get("topf", 11.0)), "worin": str(d.get("worin", "Erde")), "wochen": float(d.get("wochen", 9.0)),
-			"start": int(d.start), "bluete": int(d.get("bluete", -1)), "ende": int(d.get("ende", -1)), "wie": str(d.get("wie", "")), "eintraege": []}
+			"start": int(d.start), "bluete": int(d.get("bluete", -1)), "ende": int(d.get("ende", -1)), "wie": str(d.get("wie", "")), "eintraege": [], "faelle": GrowFall.lade(d.get("faelle", []))}
 		for e in d.get("eintraege", []):
 			if e is Dictionary and ARTEN.has(e.get("art", "")): p.eintraege.append({"tag": int(e.get("tag", p.start)), "art": str(e.art), "wert": float(e.get("wert", 0.0)), "text": str(e.get("text", "")).left(2000), "foto": str(e.get("foto", "")).get_file()})
 		neu.append(p)
