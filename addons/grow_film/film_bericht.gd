@@ -286,10 +286,12 @@ func _blase(satz: String, ab: float, t: float, f := PAPIER) -> void:
 		_text(z, r.position.x + 28, y, g, _seh(GRUND, a))
 		y += g + 6.0
 
+# Hinter der Schrift ist es dunkel, sonst liegen Lampe und Seile wie ein Strich durch den Text.
 func _oben_dunkel() -> void:
-	var o := _seh(GRUND, 0.88)
+	var o := _seh(GRUND, 0.93)
 	var u := _seh(GRUND, 0.0)
-	_oben.draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(B, 0), Vector2(B, 520), Vector2(0, 520)]), PackedColorArray([o, o, u, u]))
+	_oben.draw_rect(Rect2(0, 0, B, 440), o)
+	_oben.draw_polygon(PackedVector2Array([Vector2(0, 440), Vector2(B, 440), Vector2(B, 600), Vector2(0, 600)]), PackedColorArray([o, o, u, u]))
 
 func _male() -> void:
 	var t := zeit()

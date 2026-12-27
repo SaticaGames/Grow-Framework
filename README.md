@@ -66,7 +66,7 @@ Pflanze Stunde für Stunde. Vorlage für den Aufbau sind Grow-Tagebücher, die Z
 kommen aus Befragungen (`GrowDaten`, mit Quellen). Es sind keine Berichte, Texte oder Bilder von
 GrowDiaries oder anderen Seiten enthalten.
 
-400 simulierte Grows ergeben 41 g je Pflanze (Median). Befragungen nennen 35 g für Deutschland
+400 simulierte Grows ergeben 46 g je Pflanze (Median). Befragungen nennen 35 g für Deutschland
 drinnen mit Lampe und 54 g in 18 Ländern. Zeltgrößen, Lampen und Fehlerhäufigkeit sind geschätzt.
 
 Gute Nummern für einen Film findet `godot --headless test/bericht_suche.tscn -- 1000 1200 teuer`.
