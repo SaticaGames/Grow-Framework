@@ -35,6 +35,58 @@ const LASTEN: = 10
 
 const SPANNE: = {"ertrag": 0.42, "harz": 0.40, "geruch": 0.34, "bluete_tage": 0.16, "hoehe": 0.30, "wuchs": 0.22, "thc": 0.34, "schimmelfest": 0.34, "wurzel": 0.22, "terpen": 0.38}
 
+# --- Stoffwechsel und Hormone ------------------------------------------------
+# Was ein Korn von seinen Geschwistern unterscheidet, außer den Zuchtmerkmalen oben: wie viel es von
+# einem Enzym oder Hormon hat. Je Stoff vier Genorte mit je zwei Allelen, vererbt wie alles andere.
+# 1.0 ist der Durchschnitt der Sorte. Die Zahl sagt, wie stark Geschwister darum streuen.
+# In welche Richtung ein Stoff wirkt, ist gut belegt. Wie stark er bei Cannabis streut, ist geschätzt.
+const WERK: = {"rubisco": 0.06, "atmung": 0.07, "chlorophyll": 0.10, "auxin": 0.20, "cytokinin": 0.18, "gibberellin": 0.11, "lignin": 0.15, "anthocyan": 0.30, "winkel": 0.16, "blattbreite": 0.13, "dichte": 0.15}
+const WERK_JE: = 4
+
+static func _neues_werk(r: RandomNumberGenerator, streuung: float) -> PackedFloat32Array:
+	var a: = PackedFloat32Array()
+	for w in WERK:
+		var s: float = float(WERK[w]) * 0.5 * clampf(0.75 + streuung * 4.0, 0.75, 1.5)
+		var summe: = 0.0
+		var ab: = a.size()
+		for i in WERK_JE * 2:
+			a.append(r.randfn(0.0, s))
+			summe += a[-1]
+		for i in WERK_JE * 2: a[ab + i] -= summe / float(WERK_JE * 2)
+		# So weit sollen die Körner dieser Linie wirklich auseinanderliegen. Was streut, ist der
+		# Unterschied zwischen den beiden Allelen am selben Ort.
+		var weit: = 0.0
+		for i in WERK_JE: weit += pow(a[ab + i * 2] - a[ab + i * 2 + 1], 2.0) * 0.5
+		for i in WERK_JE * 2: a[ab + i] *= clampf(s * 2.0 / maxf(sqrt(weit), 0.0001), 0.3, 3.5)
+	return a
+
+# Ältere Genome kennen das noch nicht. Dann entsteht es aus dem vorhandenen Erbgut, immer gleich.
+static func werk_allele(genom: Dictionary) -> PackedFloat32Array:
+	if genom.has("werk") and genom.werk.size() == WERK.size() * WERK_JE * 2: return genom.werk
+	var r: = _rng(hash([genom.get("qtl", PackedFloat32Array([1.0])), "werk"]))
+	var a: = _neues_werk(r, 0.06)
+	# Das hier ist ein einzelnes Korn, keine Linie: Es darf neben dem Durchschnitt liegen.
+	var k: = 0
+	for w in WERK:
+		var ab: = r.randfn(0.0, float(WERK[w])) / float(WERK_JE * 2)
+		for i in WERK_JE * 2:
+			a[k] += ab
+			k += 1
+	return a
+
+# Alle Werte einer Pflanze: {"auxin": 0.86, ...}
+static func werk(genom: Dictionary) -> Dictionary:
+	var a: = werk_allele(genom)
+	var d: = {}
+	var k: = 0
+	for w in WERK:
+		var s: = 0.0
+		for i in WERK_JE * 2:
+			s += a[k]
+			k += 1
+		d[w] = 1.0 + 0.75 * tanh(s / 0.75) if s > 0.0 else 1.0 + 0.55 * tanh(s / 0.55)
+	return d
+
 
 static func _rng(saat: int) -> RandomNumberGenerator:
 	var r: = RandomNumberGenerator.new()
@@ -94,6 +146,7 @@ static func neu(saat: int, streuung: = 0.06, auto: = false, chemotyp: = "I", meh
 	g.qtl = qtl
 	# Ganz am Schluss, damit alle anderen Werte einer Saat bleiben, wie sie waren.
 	g["duft"] = GrowTerpene.neue_allele(r, duft, streuung)
+	g["werk"] = _neues_werk(r, streuung)
 	return g
 
 
@@ -125,7 +178,13 @@ static func kreuze(mutter: Dictionary, vater: Dictionary, saat: = 0) -> Dictiona
 	for i in GrowTerpene.ORTE.size():
 		duft.append(da[i * 2 + r.randi() % 2])
 		duft.append(db[i * 2 + r.randi() % 2])
-	return {"gross": gross, "qtl": qtl, "last": last, "duft": duft}
+	var wa: = werk_allele(a)
+	var wb: = werk_allele(b)
+	var we: = PackedFloat32Array()
+	for i in WERK.size() * WERK_JE:
+		we.append(wa[i * 2 + r.randi() % 2])
+		we.append(wb[i * 2 + r.randi() % 2])
+	return {"gross": gross, "qtl": qtl, "last": last, "duft": duft, "werk": we}
 
 
 static func pruefe(g) -> Dictionary:
@@ -236,7 +295,7 @@ static func bericht(genom: Dictionary) -> String:
 # --- Speichern ---------------------------------------------------------------
 static func speichern(genom: Dictionary) -> Dictionary:
 	var g: = pruefe(genom)
-	return {"gross": Array(g.gross), "qtl": Array(g.qtl), "last": Array(g.last), "duft": Array(GrowTerpene.allele(g))}
+	return {"gross": Array(g.gross), "qtl": Array(g.qtl), "last": Array(g.last), "duft": Array(GrowTerpene.allele(g)), "werk": Array(werk_allele(g))}
 
 static func laden(d) -> Dictionary:
 	if not d is Dictionary or not d.has("qtl"): return {}
@@ -251,4 +310,7 @@ static func laden(d) -> Dictionary:
 	var du: = PackedFloat32Array()
 	for x in d.get("duft", []): du.append(float(x))
 	if du.size() == GrowTerpene.ORTE.size() * 2: aus["duft"] = du
+	var we: = PackedFloat32Array()
+	for x in d.get("werk", []): we.append(float(x))
+	if we.size() == WERK.size() * WERK_JE * 2: aus["werk"] = we
 	return aus

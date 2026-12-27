@@ -1,9 +1,9 @@
 class_name ProgPflanze
 extends ProgBlick
-# Die Pflanze: wachsen lassen, eingreifen, ansehen, was passiert.
+# Das Zelt: eine oder mehrere Pflanzen wachsen lassen, eingreifen, ansehen, was passiert.
 
 const SORTEN := ["white_widow", "super_lemon_haze", "the_church", "great_white_shark", "super_bud", "spree_kush", "hinterhof_haze", "kesselkraut", "beldia"]
-const REITER := [["zustand", "Zustand"], ["steuern", "Steuern"], ["anteil", "Blatt und Blüte"], ["duft", "Duft"], ["tiere", "Schädlinge"], ["verlauf", "Verlauf"]]
+const REITER := [["zustand", "Zustand"], ["steuern", "Steuern"], ["anteil", "Blatt und Blüte"], ["duft", "Duft, Erbgut"], ["tiere", "Schädlinge"], ["verlauf", "Verlauf"]]
 var sim: ProgSim = null
 var kammer := ProgKammer.new()
 var bild := TextureRect.new()
@@ -33,10 +33,21 @@ var _anzeige := 0.0
 var _malen := 0.0
 var _probe := ""
 var _meldung := ""
+var _nachricht := "-"
+var _nachricht_bis := 0.0
 var _sorte := "white_widow"
 var _substrat := "erde"
 var _topf := 11.0
-var _platz := 0.25           # m² je Pflanze
+var _zelt := {"art": "zelt", "b": 1.0, "t": 1.0, "h": 2.0}      # für den nächsten Anbau, in Metern
+var _anzahl := 1
+var _ansicht := "zelt"       # zelt, nah, oben
+var _alle := true            # Handgriffe gelten für alle Pflanzen oder nur für die gewählte
+var _dreh := 0.35            # wie das Zelt gerade gedreht ist
+var _schwenk := 0.0
+var _zieh := -1.0            # Zeit, seit jemand das Zelt mit dem Finger dreht
+var _kammer_ist := ""
+var _sicht := {}             # Knöpfe für die Ansicht
+var _pfeile := []
 var _form := "frei"          # wie die nächste Pflanze wächst: frei, lst, netz
 var _netz_hoch := 25.0       # cm
 var _masche := 8.0           # cm
@@ -47,7 +58,7 @@ static var _umzug := {}
 func abgeben() -> void:
 	for v in sim.ereignis.get_connections(): sim.ereignis.disconnect(v.callable)
 	sim.get_parent().remove_child(sim)
-	_umzug = {"sim": sim, "tempo": tempo, "richtung": richtung, "sorte": _sorte, "substrat": _substrat, "topf": _topf, "platz": _platz, "form": _form, "netz": [_netz_hoch, _masche], "jetzt": _jetzt, "gewarnt": _gewarnt, "probe": _probe}
+	_umzug = {"sim": sim, "tempo": tempo, "richtung": richtung, "sorte": _sorte, "substrat": _substrat, "topf": _topf, "zelt": _zelt, "zahl": _anzahl, "ansicht": _ansicht, "alle": _alle, "form": _form, "netz": [_netz_hoch, _masche], "jetzt": _jetzt, "gewarnt": _gewarnt, "probe": _probe}
 
 func baue() -> void:
 	var u := _umzug
@@ -94,6 +105,7 @@ func baue() -> void:
 	_unten.add_theme_color_override("font_outline_color", Color("10131c"))
 	_unten.add_theme_constant_override("outline_size", 10)
 	bild.add_child(_unten)
+	_baue_sicht()
 	_baue_zeit(links)
 	var r := reihen(rechts, 3)
 	_reiter_reihe = r
@@ -103,11 +115,14 @@ func baue() -> void:
 	_inhalt = seite(rechts, 2, 340)
 	umbau()
 	get_viewport().size_changed.connect(umbau, CONNECT_DEFERRED)
-	sim.ereignis.connect(func(t, st): if st >= 2: _meldung = "Tag %d: %s" % [int(sim.tag), t])
+	sim.ereignis.connect(func(t, st): if st >= 2:
+		_meldung = "Tag %d: %s" % [int(sim.tag), t]
+		_nachricht = _meldung
+		_nachricht_bis = sim.tag + 6.0)
 	if not u:
 		neue_pflanze("white_widow")
 		return
-	_sorte = u.sorte; _substrat = u.substrat; _topf = u.topf; _platz = u.platz; _form = u.form; _netz_hoch = u.netz[0]; _masche = u.netz[1]; _gewarnt = u.gewarnt; _probe = u.probe
+	_sorte = u.sorte; _substrat = u.substrat; _topf = u.topf; _zelt = u.zelt; _anzahl = u.zahl; _ansicht = u.ansicht; _alle = u.alle; _form = u.form; _netz_hoch = u.netz[0]; _masche = u.netz[1]; _gewarnt = u.gewarnt; _probe = u.probe
 	tempo = u.tempo
 	for i in GAENGE.size(): _faerbe(_tempo_reihe.get_child(i), GAENGE[i][0] == tempo)
 	laufe(u.richtung)
@@ -118,7 +133,7 @@ func umbau() -> void:
 	_teiler.vertical = not breit
 	_teiler.add_theme_constant_override("separation", ProgAussehen.LUFT * 2 if breit else ProgAussehen.LUFT)
 	# So hoch wie das Fenster, damit die Tempo-Knöpfe darunter noch zu sehen sind.
-	bild.custom_minimum_size.y = clampf(get_viewport_rect().size.y - 2 * ProgAussehen.RAND_PC - 3 * ProgAussehen.H_KNOPF[1] - 66 - 4 * ProgAussehen.LUFT, 330.0, 820.0) if breit else 330.0
+	bild.custom_minimum_size.y = clampf(get_viewport_rect().size.y - 2 * ProgAussehen.RAND_PC - 3 * ProgAussehen.H_KNOPF[1] - 66 - 4 * ProgAussehen.LUFT, 330.0, 820.0) if breit else 400.0
 	_reiter_reihe.columns = 6 if breit else 3
 
 func auf() -> void: kammer.render_target_update_mode = SubViewport.UPDATE_ALWAYS
@@ -134,11 +149,12 @@ func neue_pflanze(id: String, genom := {}, saat := 0) -> void:
 		var e: Dictionary = eigene[int(id.trim_prefix("eigen"))]
 		s = e.sorte; genom = e.genom; saat = e.saat
 	else: s = load("res://addons/grow_framework/sorten/%s.tres" % id)
-	sim.flaeche = _platz
+	sim.zelt = _zelt.duplicate()
+	sim.zahl = mini(_anzahl, GrowZelt.hoechstens(_zelt.b, _zelt.t, _topf, ProgSim.HOECHSTENS))
 	sim.starte(s, _substrat, _topf, saat, genom)
-	if _form != "frei":
+	if _form != "frei": sim.jede(func():
 		if p().bau == null: p().baue_auf()
-		_forme(_form)
+		_forme(_form))
 	_meldung = ""
 	_probe = ""
 	_bis_reif = false
@@ -152,22 +168,31 @@ func _process(d: float) -> void:
 	if richtung != 0 and not _zieht: _bewege(d)
 	if richtung == 1 and not sim.im_rueckblick():
 		# Fertig ist fertig: anhalten, damit niemand die Ernte verpasst.
-		if p() and p().bluete >= 1.03 and not _gewarnt:
+		if p() and sim.reife() >= 1.03 and not _gewarnt:
 			_gewarnt = true
 			_bis_reif = false
 			_halt("Reif. Jetzt ernten oder weiter zusehen, was passiert.")
 		if p() and p().bluete < 0.5: _gewarnt = false
 	_malen -= d
-	if _malen <= 0.0 and p():
+	if _malen <= 0.0 and (p() or sim.zahl > 1):
 		var t1 := Time.get_ticks_msec()
-		p().nur_holz = _nur_holz
-		sim.zeichne()
+		_richte_kammer()
+		var nah := kammer.ansicht == "nah"
+		# Von Weitem reicht bei vielen Pflanzen die einfache Zeichnung.
+		sim.jede(func(): if p():
+			p().nur_holz = _nur_holz
+			p().grob = not nah and sim.zahl > 4)
+		GrowBild.netz_malen = nah
+		sim.zeichne(nah)
 		# Beim Spulen öfter malen, aber nur so oft, wie das Gerät es schafft.
 		var kostet := (Time.get_ticks_msec() - t1) * 0.003
 		_malen = clampf(kostet, 0.07, 0.45) if sim.im_rueckblick() else clampf(kostet, 0.45, 2.0)
-		kammer.licht(clampf(sim.licht, 60.0, 1500.0) if sim.raum.licht_an() or tempo > 1.0 or sim.im_rueckblick() else 60.0)
-		kammer.blick(maxf(0.10, sim.hoehe()))
-	kammer.drehe(kammer._teller.rotation.y + d * 0.25)
+		if sim.zahl > 1 and not nah: _malen = minf(_malen, 0.25 if not sim.im_rueckblick() else 0.07)
+		var an: bool = sim.raum.licht_an() or tempo > 1.0 or sim.im_rueckblick()
+		kammer.licht(clampf(sim.licht, 60.0, 1500.0) if an else 60.0)
+		if nah: kammer.blick(maxf(0.10, sim.hoehe()))
+		else: kammer.zelt.leuchte(1.0 if an else 0.0)
+	_drehe(d)
 	_anzeige -= d
 	if _anzeige <= 0.0:
 		_anzeige = 0.15 if sim.im_rueckblick() else 0.4
@@ -253,7 +278,7 @@ func _bewege(d: float) -> void:
 		sim.stunde()
 		_uhr -= 1.0
 		n += 1
-		if _bis_reif and (p() == null or p().bluete >= 1.03): break
+		if _bis_reif and (not sim.lebt_eine() or sim.reife() >= 1.03): break
 	_uhr = minf(_uhr, 48.0)
 	# Im Zelt ist der Zufall je Stunde festgelegt. Alles andere im Programm soll wieder würfeln.
 	if n > 0: randomize()
@@ -284,10 +309,10 @@ func _vorspulen() -> void:
 		_springe(sim.letzter_tag())
 		laufe(0)
 		return
-	if p() == null or p().bluete >= 1.03: return
+	if p() == null or sim.reife() >= 1.03: return
 	_bis_reif = true
 	laufe(1)
-	_meldung = "Spult vor, bis sie reif ist."
+	_meldung = "Spult vor, bis sie reif ist." if sim.zahl == 1 else "Spult vor, bis sie reif sind."
 
 func zeige_tag(s: GrowSpur, t: float) -> void:
 	if s != sim.spur and sim.spur: lauf_fertig.emit(sim.spur)
@@ -343,6 +368,10 @@ func taste(k: Key) -> bool:
 func _kopfzeile() -> void:
 	if sim.ernte: _oben.text = "%s\nGeerntet, trocknet" % sim.sorte.name if not sim.ernte.ist_trocken() else "%s\nTrocken" % sim.sorte.name
 	elif p(): _oben.text = "%s\nTag %d, %s" % [sim.sorte.name, int(sim.tag), p().phase()]
+	if sim.zahl > 1: _oben.text += "\nPflanze %d von %d" % [sim.wahl + 1, sim.zahl]
+	for x in _pfeile: x.visible = sim.zahl > 1
+	# Was unterwegs geschah, ist nach ein paar Tagen vorbei.
+	if _meldung == _nachricht and sim.tag > _nachricht_bis: _meldung = ""
 	_unten.text = _meldung
 	_zeige_zeit()
 
@@ -360,6 +389,111 @@ func zeige(id: String) -> void:
 		"verlauf": _verlauf()
 	_kopfzeile()
 
+# --- Ansicht ---------------------------------------------------------------------------
+# Drei kleine Knöpfe im Bild: das ganze Zelt, eine Pflanze von nahem, das Zelt von oben.
+func _baue_sicht() -> void:
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 6)
+	h.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	h.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	h.offset_right = -10; h.offset_top = 10
+	bild.add_child(h)
+	for x in [["zelt", "Zelt"], ["nah", "Nah"], ["oben", "Oben"]]:
+		var id: String = x[0]
+		var k := knopf(h, x[1], func(): _zeig_an(id))
+		k.autowrap_mode = TextServer.AUTOWRAP_OFF
+		k.remove_from_group("prog_hoehe")
+		k.custom_minimum_size = Vector2(64, 44)
+		_sicht[id] = k
+	_pfeile = []
+	for x in [[-1, "<", 10], [1, ">", -54]]:
+		var w: int = x[0]
+		var k := knopf(bild, x[1], func(): waehle(posmod(sim.wahl + w, maxi(sim.zahl, 1))))
+		k.remove_from_group("prog_hoehe")
+		k.custom_minimum_size = Vector2(44, 52)
+		k.set_anchors_preset(Control.PRESET_CENTER_LEFT if w < 0 else Control.PRESET_CENTER_RIGHT)
+		k.offset_left = x[2]; k.offset_right = x[2] + 44; k.offset_top = -26; k.offset_bottom = 26
+		k.tooltip_text = "Andere Pflanze"
+		_pfeile.append(k)
+	bild.mouse_filter = Control.MOUSE_FILTER_PASS
+	bild.gui_input.connect(_am_bild)
+
+func _zeig_an(was: String) -> void:
+	_ansicht = was
+	_kammer_ist = ""
+	_malen = 0.0
+	# Das Netz und die Feinheit hängen an der Ansicht: alles neu zeichnen.
+	sim.jede(func(): if p(): p()._schluessel = "")
+	_richte_kammer()
+
+func waehle(nr: int) -> void:
+	if nr == sim.wahl: return
+	sim.nimm(nr)
+	_kammer_ist = ""
+	_malen = 0.0
+	_anzeige = 0.0
+	zeige(_jetzt)
+
+# Ein anderer Grow kann ein anderes Zelt haben. Dann wird es neu aufgebaut.
+var _zelt_ist := ""
+func _richte_kammer() -> void:
+	if sim.raum == null: return
+	var liter: float = sim.pflanze.topf_liter if is_instance_valid(sim.pflanze) else _topf
+	var z := str(sim.zelt, sim.zahl, liter)
+	if z != _zelt_ist:
+		_zelt_ist = z
+		_kammer_ist = ""
+		kammer.stelle_zelt(sim.zelt, liter, sim.plaetze.map(func(x): return x.ort))
+	var k := "%s %d %s" % [_ansicht, sim.wahl, z]
+	if k != _kammer_ist:
+		_kammer_ist = k
+		kammer.zeige(_ansicht)
+		var nah := kammer.ansicht == "nah"
+		sim.zeige_nur(sim.wahl if nah else -1)
+		var o: Vector2 = sim.plaetze[sim.wahl].ort if nah and sim.wahl < sim.plaetze.size() else Vector2.ZERO
+		sim.position = Vector3(-o.x, 0, -o.y)
+		if not nah: kammer.markiere(sim.plaetze[sim.wahl].ort, sim.zahl > 1)
+		for x in _sicht:
+			_faerbe(_sicht[x], x == kammer.ansicht)
+			_sicht[x].visible = kammer.zelt != null
+	if kammer.zelt:
+		var netz := -1.0
+		var masche := 0.08
+		if p() and p().bau and p().bau.netz_h > 0.0:
+			netz = p().bau.netz_h + GrowZelt.topf_hoch(liter)
+			masche = p().bau.netz_masche
+		kammer.zelt.netz(netz, masche)
+
+func _drehe(d: float) -> void:
+	_schwenk += d
+	if kammer.ansicht == "nah":
+		kammer.drehe(kammer._teller.rotation.y + d * 0.25)
+		return
+	if kammer.zelt == null: return
+	kammer.zelt.dreh_ventilator(d)
+	if _zieh >= 0.0: _zieh += d
+	# Es schwenkt langsam hin und her, damit man in alle Ecken sieht. Wer selbst dreht, hat Vorrang.
+	if _zieh < 0.0 or _zieh > 12.0:
+		_zieh = -1.0
+		_dreh = lerp_angle(_dreh, sin(_schwenk * 0.22) * 0.62, 1.0 - exp(-d * 1.2))
+	kammer.blick_zelt(sim.lampe_hoch, 0.0 if kammer.ansicht == "oben" else _dreh)
+
+# Seitlich ziehen dreht das Zelt, antippen wählt eine Pflanze.
+var _druck := Vector2.INF
+func _am_bild(e: InputEvent) -> void:
+	if kammer.ansicht == "nah": return
+	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
+		if e.pressed: _druck = e.position
+		elif _druck != Vector2.INF:
+			if _druck.distance_to(e.position) < 12.0 and sim.zahl > 1:
+				var wer := kammer.triff(e.position / bild.size, sim.plaetze.map(func(x): return x.ort), sim.hoechste())
+				if wer >= 0: waehle(wer)
+			_druck = Vector2.INF
+	elif e is InputEventMouseMotion and _druck != Vector2.INF and kammer.ansicht == "zelt":
+		if absf(e.relative.x) > absf(e.relative.y) or _zieh >= 0.0:
+			_zieh = 0.0
+			_dreh += e.relative.x * 0.008
+
 # Ein Kasten, dessen Inhalt neu gebaut wird, sobald sich der Schlüssel ändert.
 func _lebend(ziel: VBoxContainer, schluessel: Callable, fuelle: Callable) -> void:
 	var alt := [null]
@@ -375,7 +509,8 @@ func _lebend(ziel: VBoxContainer, schluessel: Callable, fuelle: Callable) -> voi
 
 # --- Zustand ---------------------------------------------------------------------------
 func _zustand() -> void:
-	var a := kasten(_inhalt, "Was fällt auf?")
+	if sim.zahl > 1: _alle_pflanzen(kasten(_inhalt, "%d Pflanzen" % sim.zahl))
+	var a := kasten(_inhalt, "Was fällt auf?" if sim.zahl == 1 else "Was fällt auf an Pflanze %d?" % (sim.wahl + 1))
 	var l := stil.stapel(10)
 	a.add_child(l)
 	_lebend(l, func(): return str(p().zeichen()) if p() else "ernte", func(z):
@@ -398,18 +533,73 @@ func _zustand() -> void:
 	_frisch.append(func(): if is_instance_valid(tipp): tipp.text = String(p().bremse().get("tu", "")) if p() else "")
 	var w := kasten(_inhalt, "Messwerte")
 	zeile(w, "Höhe", func(): return "%d cm" % roundi(sim.hoehe() * 100.0))
+	if not sim.zelt.is_empty():
+		zeile(w, "Bis zur Lampe", func(): return ["%d cm" % maxi(0, roundi(sim.abstand())), PAPIER if sim.abstand() > 18.0 else ROT] if p() else "")
+		zeile(w, "Licht an der Spitze", func(): return "%d µmol" % roundi(sim.licht_an_der_spitze()) if p() else "")
 	zeile(w, "Blattfläche", func(): return "%s m²" % GrowStil.komma(p().laubflaeche(), 2) if p() else "")
 	zeile(w, "Triebe", func(): return str(p().triebe) if p() else "")
 	if p() and p().form() == "netz": zeile(w, "Netz", func(): return "%d %% voll" % roundi(p().netz_voll() * 100.0) if p() else "")
 	zeile(w, "Wasser im Topf", func(): return "%d %%" % roundi(p().wasser) if p() else "")
 	zeile(w, "pH und EC im Topf", func(): return "%s und %s" % [GrowStil.komma(p().ph), GrowStil.komma(p().ec_wirkt())] if p() else "")
 	zeile(w, "VPD", func(): return "%s kPa" % GrowStil.komma(sim.raum.vpd(), 2) if p() else "")
-	zeile(w, "Lampenstrom bisher", func(): return "%s kWh" % GrowStil.komma(sim.spur.strom(int(sim.tag)), 0 if sim.tag > 40.0 else 1) if sim.spur else "")
+	zeile(w, "Lampenstrom bisher", func(): return "%s kWh" % GrowStil.komma(sim.spur.strom(int(sim.tag)) * sim.zahl, 0 if sim.tag > 40.0 else 1) if sim.spur else "")
+	if not sim.zelt.is_empty():
+		zeile(w, "Lampe", func(): return "%d Watt" % roundi(sim.watt()))
+		w.add_child(text("%s, %s m² je Pflanze." % [ProgSim.zelt_name(sim.zelt), GrowStil.komma(sim.flaeche, 2)], LEISE))
+
+# Der Grundriss mit allen Pflanzen. Antippen holt eine nach vorn.
+func _alle_pflanzen(k: VBoxContainer) -> void:
+	k.add_child(text("Jede ist ein eigenes Korn und wird für sich gerechnet. Tipp eine an.", LEISE))
+	var g := ProgGrundriss.new()
+	g.schrift = stil.textschrift
+	k.add_child(g)
+	g.gewaehlt.connect(waehle)
+	var l := stil.stapel(4)
+	k.add_child(l)
+	var zeilen := []
+	for i in sim.zahl:
+		var nr := i
+		var h := stil.reihe(8)
+		l.add_child(h)
+		var f := ColorRect.new()
+		f.custom_minimum_size = Vector2(16, 16)
+		f.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		h.add_child(f)
+		var t := stil.text("", PAPIER, 0, false, false)
+		h.add_child(t)
+		var w := stil.text("", LEISE, 0, false, false)
+		w.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		w.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		h.add_child(w)
+		h.mouse_filter = Control.MOUSE_FILTER_PASS
+		h.gui_input.connect(func(e): if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT: waehle(nr))
+		zeilen.append([f, t, w])
+	var tu := func():
+		if not is_instance_valid(g) or sim.stellen.size() != zeilen.size(): return
+		var werte := []
+		sim.jede(func():
+			var z: Array = zeilen[sim.wahl]
+			z[1].text = "Pflanze %d" % (sim.wahl + 1)
+			if p() == null or not p().lebt():
+				z[0].color = ROT if sim.ernte == null else LEISE
+				z[2].text = "%s g" % GrowStil.komma(sim.ernte.trocken_gramm(), 0) if sim.ernte else "eingegangen"
+				werte.append({"farbe": ROT if sim.ernte == null else LEISE, "breit": 0.05})
+				return
+			var f := GRUEN if p().gesund > 0.75 and p().mangel < 0.3 else (GELB if p().gesund > 0.45 else ROT)
+			z[0].color = f
+			z[2].text = "%d cm" % roundi(sim.hoehe() * 100.0)
+			if p().bluete > 0.15: z[2].text += ", %s g Blüte" % GrowStil.komma(p().ertrag(), 0)
+			werte.append({"farbe": f, "breit": p().bau.ausladung * 2.0 + 0.1 if p().bau else 0.05}))
+		for i in zeilen.size(): zeilen[i][1].add_theme_color_override("font_color", GELB if i == sim.wahl else PAPIER)
+		g.zeige(sim.zelt.b, sim.zelt.t, sim.pflanze.topf_liter if sim.pflanze else _topf, sim.plaetze.map(func(x): return x.ort), werte, sim.wahl)
+	tu.call()
+	_frisch.append(tu)
 
 # --- Steuern ----------------------------------------------------------------------------
 func _steuern() -> void:
 	if sim.ernte == null:
 		var h := kasten(_inhalt, "Handgriffe")
+		if sim.zahl > 1: auswahl(h, [[true, "Alle %d" % sim.zahl], [false, "Nur Pflanze %d" % (sim.wahl + 1)]], _alle, func(x): _alle = x, 2)
 		var g := reihen(h, 2 if breit else 3)
 		knopf(g, "Gießen", func(): _tu(func(): sim.giesse(), "Gegossen."))
 		knopf(g, "Toppen", func(): _tu(func(): return p().toppe(), "Spitze abgeschnitten.", "Dafür ist sie zu klein oder schon in der Blüte."))
@@ -423,7 +613,7 @@ func _steuern() -> void:
 			_meldung = "Licht auf 12 Stunden gestellt."
 			zeige("steuern"))
 		knopf(h, "Ernten", func():
-			if p() and p().bluete >= 0.5:
+			if sim.ernte == null and sim.reife() >= 0.5:
 				_greife_ein()
 				sim.schneide()
 				if sim.spur: lauf_fertig.emit(sim.spur)
@@ -448,7 +638,12 @@ func _steuern() -> void:
 		auswahl(b, [[true, "Gießt von selbst"], [false, "Ich gieße"]], sim.auto_giessen, func(x): _stelle_ein("auto_giessen", x), 2)
 		auswahl(b, [[false, "Keine Plagen"], [true, "Plagen kommen"]], sim.plagen_kommen, func(x): _stelle_ein("plagen_kommen", x), 2)
 	else: _trocknen(kasten(_inhalt, "Trocknen"))
-	var n := kasten(_inhalt, "Neue Pflanze")
+	_neuer_anbau()
+
+# --- Neuer Anbau -----------------------------------------------------------------------------
+const ZELTBILD := "res://addons/grow_programm/zelte/%d.png"
+func _neuer_anbau() -> void:
+	var n := kasten(_inhalt, "Neuer Anbau: Pflanze")
 	var w := []
 	for id in SORTEN: w.append([id, load("res://addons/grow_framework/sorten/%s.tres" % id).name])
 	for i in eigene.size(): w.append(["eigen%d" % i, eigene[i].sorte.name])
@@ -456,11 +651,81 @@ func _steuern() -> void:
 	auswahl(n, w, _sorte, func(x): _sorte = x, 2)
 	n.add_child(text("Worin", LEISE))
 	auswahl(n, [["erde", "Erde"], ["living_soil", "Lebende Erde"], ["coco", "Kokos"], ["hydro", "Wassertank"]], _substrat, func(x): _substrat = x, 2)
-	regler(n, "Topf", 3, 50, 1, _topf, func(x): return "%d Liter" % x, func(x): _topf = x)
-	regler(n, "Platz", 30, 120, 5, roundf(sqrt(_platz) * 100.0), func(x): return "%d x %d cm" % [x, x], func(x): _platz = x * x / 10000.0)
 	n.add_child(text("Wie sie wachsen soll", LEISE))
 	auswahl(n, FORMEN, _form, func(x): _form = x, 3)
-	knopf(n, "Einpflanzen", func(): neue_pflanze(_sorte), "handeln")
+
+	var k := kasten(_inhalt, "Neuer Anbau: Zelt oder Raum")
+	var g := reihen(k, 2)
+	var kacheln := []
+	var schieber := []
+	var neu := [Callable()]
+	for i in GrowZelt.GROESSEN.size():
+		var x: Array = GrowZelt.GROESSEN[i]
+		var b := knopf(g, x[0], func():
+			_zelt = {"art": x[4], "b": x[1], "t": x[2], "h": x[3]}
+			for y in schieber: y[0].set_value_no_signal(_zelt[y[1]] * 100.0)
+			for y in schieber: y[0].value_changed.emit(_zelt[y[1]] * 100.0))
+		b.icon = load(ZELTBILD % i)
+		b.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+		b.remove_from_group("prog_hoehe")
+		b.custom_minimum_size.y = 146
+		kacheln.append(b)
+	k.add_child(text("Oder dein eigenes Maß", LEISE))
+	var cm := func(x): return "%d cm" % x if x < 250 else "%s m" % GrowStil.komma(x / 100.0)
+	for x in [["Breite", "b", 40, 500], ["Tiefe", "t", 40, 400], ["Höhe", "h", 100, 300]]:
+		var was: String = x[1]
+		schieber.append([regler(k, x[0], x[2], x[3], 5, roundf(_zelt[was] * 100.0), cm, func(v):
+			_zelt[was] = v / 100.0
+			_zelt.art = "raum" if _zelt.b * _zelt.t > 4.6 else "zelt"
+			for y in GrowZelt.GROESSEN: if is_equal_approx(y[1], _zelt.b) and is_equal_approx(y[2], _zelt.t): _zelt.art = y[4]
+			neu[0].call()), was])
+	var bild3 := ProgVorschau.new()
+	k.add_child(bild3)
+	k.add_child(text("Die Figur ist 1,75 m groß.", LEISE))
+
+	var q := kasten(_inhalt, "Neuer Anbau: Wie viele Pflanzen?")
+	var rz := regler(q, "Pflanzen", 1, ProgSim.HOECHSTENS, 1, _anzahl, func(x): return str(int(x)), func(x):
+		_anzahl = int(x)
+		neu[0].call())
+	regler(q, "Topf", 3, 50, 1, _topf, func(x): return "%d Liter" % x, func(x):
+		_topf = x
+		neu[0].call())
+	var plan := ProgGrundriss.new()
+	plan.schrift = stil.textschrift
+	q.add_child(plan)
+	var satz := text("")
+	q.add_child(satz)
+	knopf(q, "Einpflanzen", func():
+		_jetzt = "zustand"
+		neue_pflanze(_sorte)
+		var o := get_parent()
+		while o and not o is ScrollContainer: o = o.get_parent()
+		if o: o.scroll_vertical = 0
+		_zeig_an(_ansicht if _ansicht != "nah" or _anzahl == 1 else "zelt"), "handeln")
+	var klein := text("", LEISE)
+	q.add_child(klein)
+	neu[0] = func():
+		for i in kacheln.size():
+			var x: Array = GrowZelt.GROESSEN[i]
+			_faerbe(kacheln[i], is_equal_approx(x[1], _zelt.b) and is_equal_approx(x[2], _zelt.t) and is_equal_approx(x[3], _zelt.h))
+		var mehr := GrowZelt.hoechstens(_zelt.b, _zelt.t, _topf, ProgSim.HOECHSTENS)
+		rz.max_value = maxi(mehr, 2)
+		rz.editable = mehr > 1
+		if _anzahl > mehr:
+			_anzahl = mehr
+			rz.set_value_no_signal(mehr)
+			rz.value_changed.emit(mehr)
+			return
+		var m2: float = _zelt.b * _zelt.t
+		satz.text = "Eine Pflanze mit %s m² Platz." % GrowStil.komma(m2, 2) if _anzahl == 1 else "%d Pflanzen, jede mit %s m² Platz." % [_anzahl, GrowStil.komma(m2 / _anzahl, 2)]
+		klein.text = "Mehr als %d Töpfe mit %d Litern passen nicht hinein." % [mehr, _topf] if mehr < ProgSim.HOECHSTENS else "Mehr als %d rechnet das Programm nicht: Jede Pflanze wird einzeln gerechnet." % ProgSim.HOECHSTENS
+		if _anzahl > 6: klein.text += " Mit vielen Pflanzen läuft die Zeit langsamer."
+		if _anzahl > 3: klein.text += " In Deutschland sind je Erwachsenem höchstens drei Pflanzen erlaubt (KCanG)."
+		plan.zeige(_zelt.b, _zelt.t, _topf, GrowZelt.plaetze(_anzahl, _zelt.b, _zelt.t))
+		bild3.zeige(_zelt.duplicate(), _anzahl, _topf)
+	neu[0].call()
 
 # --- Formen ----------------------------------------------------------------------------------
 const FORMEN := [["frei", "Frei"], ["lst", "LST"], ["netz", "Scrog-Netz"]]
@@ -493,7 +758,7 @@ func _formen(k: VBoxContainer) -> void:
 			regler(k, "Maschenweite", 5, 15, 1, roundf(p().bau.netz_masche * 100.0), func(x): return "%d cm" % x, func(x): _netz_neu(_netz_hoch, x))
 			auswahl(k, [[true, "Flicht von selbst"], [false, "Ich flechte"]], p().bau.netz_flechten, func(x):
 				_greife_ein()
-				p().bau.netz_flechten = x
+				sim.jede(func(): if p() and p().bau: p().bau.netz_flechten = x)
 				zeige("steuern"), 2)
 			if not p().bau.netz_flechten: knopf(k, "Jetzt einflechten", func(): _tu(func(): return p().bau.formbar() and p().bau.flechte() > 0, "Eingeflochten.", "Gerade schaut kein Trieb weit genug heraus."))
 	var g := reihen(k, 2)
@@ -509,7 +774,7 @@ func _netz_neu(hoch: float, masche: float) -> void:
 	_masche = masche
 	if p() == null: return
 	_greife_ein()
-	p().bau.stelle_netz(hoch / 100.0, masche / 100.0)
+	sim.jede(func(): if p() and p().bau and p().form() == "netz": p().bau.stelle_netz(hoch / 100.0, masche / 100.0))
 	_malen = 0.0
 
 func _hand(t: String) -> void: if sim.spur and t != "Gegossen": sim.spur.merke(sim.tag, "hand", t)
@@ -526,13 +791,20 @@ func _stelle_ein(was: String, x) -> void:
 	if not e.is_empty() and String(e[-1][2]).begins_with(kurz) and sim.tag - float(e[-1][0]) < 0.5: e.pop_back()
 	sim.spur.merke(sim.tag, "hand", wort % (roundi(x) if "%d" in wort else GrowStil.komma(x)))
 
-func _tu(was: Callable, gut: String, schlecht := "") -> void:
+# nur: gilt immer nur für die gewählte Pflanze.
+func _tu(was: Callable, gut: String, schlecht := "", nur := false) -> void:
 	if p() == null: return
 	_greife_ein()
-	var r = was.call()
-	var ging: bool = not (r is bool and not r and schlecht != "")
+	var ging := false
+	var w := sim.wahl
+	for i in (range(sim.stellen.size()) if _alle and not nur else [w]):
+		sim.nimm(i)
+		if p() == null or not p().lebt(): continue
+		var r = was.call()
+		if not (r is bool and not r and schlecht != ""): ging = true
+	sim.nimm(w)
 	_meldung = gut if ging else schlecht
-	if ging: _hand(gut.get_slice(":", 0).trim_suffix("."))
+	if ging: _hand(("" if (_alle and not nur) or sim.zahl == 1 else "Pflanze %d: " % (w + 1)) + gut.get_slice(":", 0).trim_suffix("."))
 	_malen = 0.0
 	_anzeige = 0.0
 
@@ -605,6 +877,7 @@ func _duft() -> void:
 		var t := p().trichom_anteile()
 		return "%d %% klar\n%d %% milchig\n%d %% Bernstein" % [roundi(t.klar * 100), roundi(t.milchig * 100), roundi(t.bernstein * 100)])
 	var g: Dictionary = p().genom if p() else (sim.ernte.genom if sim.ernte else {})
+	if not g.is_empty(): ProgEigenart.baue(self, kasten(_inhalt, "Was diese Pflanze anders macht" if sim.zahl == 1 else "Was Pflanze %d anders macht" % (sim.wahl + 1)), g)
 	if not g.is_empty():
 		var e := kasten(_inhalt, "Was im Erbgut steckt")
 		var m := GrowTerpene.mischung(g)
@@ -663,7 +936,12 @@ func _tiere() -> void:
 			if p() == null: return
 			_greife_ein()
 			_hand(GrowPlage.MITTEL[i].name)
-			var w := p().behandle(i)
+			var w := 0.0
+			var war := sim.wahl
+			for nr in (range(sim.stellen.size()) if _alle else [war]):
+				sim.nimm(nr)
+				if p(): w = maxf(w, p().behandle(i))
+			sim.nimm(war)
 			_meldung = "%s: %s" % [GrowPlage.MITTEL[i].name, "trifft %d %% der Tiere, die meisten Eier überleben." % roundi(w * 100.0) if w > 0.0 else "wirkt gegen nichts, was gerade da ist."]
 			_anzeige = 0.0)
 	m.add_child(text("Auf Blüten nichts sprühen: Es bleibt im Harz.", LEISE))
@@ -671,7 +949,7 @@ func _tiere() -> void:
 	var g3 := reihen(s, 2)
 	for id in GrowPlage.ARTEN:
 		var i: String = id
-		knopf(g3, GrowPlage.ARTEN[i].name, func(): _tu(func(): p().bekomme_plage(i, 0.03), "%s eingeschleppt." % GrowPlage.ARTEN[i].name))
+		knopf(g3, GrowPlage.ARTEN[i].name, func(): _tu(func(): p().bekomme_plage(i, 0.03), "%s eingeschleppt." % GrowPlage.ARTEN[i].name, "", true))
 
 static func _zahl(x: float) -> String: return GrowStil.tausend(x) if x >= 1.0 or x <= 0.0 else "1"
 

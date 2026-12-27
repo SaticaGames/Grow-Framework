@@ -12,11 +12,11 @@ F5 startet `programm.tscn`. Sechs Seiten, alles auf dem Gerät, ohne KI, ohne In
 |---|---|
 | Tagebuch | Echte Pflanzen eintragen, Fotos, was heute ansteht, laufender Plan bei Problemen, Ernten vergleichen |
 | Hilfe | Was hat sie? Dann ein Plan mit Terminen und Nachkontrolle, und im Modell: Was bringt es, jetzt zu handeln? Wie lange noch? Soll ich toppen, entlauben, umstellen, spülen ...? |
-| Wissen | 120 Einträge zum Suchen, bei jedem steht, wie sicher er ist. Dazu das Harzbuch: 32 Hasch-Arten und die eigene Sammlung |
+| Wissen | 125 Einträge zum Suchen, bei jedem steht, wie sicher er ist. Dazu das Harzbuch: 32 Hasch-Arten und die eigene Sammlung |
 | Rechner | Licht, Lampe, Luft, Strom, Dünger, Ablaufwasser, Trocknen, Kalender, was erlaubt ist |
-| Zelt | Eine Pflanze wachsen lassen, eingreifen, mit LST oder Scrog-Netz formen, Blatt und Blüte, Duft, Schädlinge. Vor- und zurückspulen, in der Vergangenheit etwas ändern und von dort neu wachsen lassen |
-| Auswertung | Ein simulierter Grow in 13 Diagrammen, was gebremst hat, Vergleich mit einem anderen Grow, Tabelle für Excel |
-| Chemie | Jede Reaktion der Pflanze mit Gleichung, 32 Moleküle zum Drehen, Atome zählen: Keins geht verloren. Harz erhitzen |
+| Zelt | Zelt oder Raum in eigener Größe aufstellen, 1 bis 16 Pflanzen hinein, jede ein eigenes Korn und einzeln gerechnet. Zu sehen in 3D von vorn, von nahem und von oben. Eingreifen, mit LST oder Scrog-Netz formen, Blatt und Blüte, Duft, Schädlinge. Vor- und zurückspulen, in der Vergangenheit etwas ändern und von dort neu wachsen lassen |
+| Auswertung | Ein simulierter Grow, auch mit mehreren Pflanzen, in 13 Diagrammen, was gebremst hat, Vergleich mit einem anderen Grow, Tabelle für Excel |
+| Chemie | Was diese Pflanze von ihren Geschwistern unterscheidet (Auxin, Gibberellin, RuBisCO und mehr). Jede Reaktion mit Gleichung, 32 Moleküle zum Drehen, Atome zählen: Keins geht verloren. Harz erhitzen |
 | Labor | Grow-Berichte simulieren, echte Grows von Freunden eintragen und nachbauen, zwei Gruppen gegeneinander testen, Sorten kreuzen und auslesen |
 
 Am PC stehen alle Seiten in einer Leiste links, der Inhalt in bis zu drei Spalten. Esc geht zurück,

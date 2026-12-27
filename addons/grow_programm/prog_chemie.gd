@@ -40,6 +40,15 @@ func auf() -> void:
 
 func _zeige() -> void:
 	neu_von_oben(_k)
+	if ch() and zelt.zahl > 1:
+		var w := kasten(_k, "Welche Pflanze?")
+		auswahl(w, range(zelt.zahl).map(func(i): return [i, str(i + 1)]), zelt.wahl, func(x):
+			zelt.nimm(x)
+			_stand = ""
+			auf(), 4)
+	var gen: Dictionary = {}
+	if zelt: gen = zelt.ernte.genom if zelt.ernte else (zelt.pflanze.genom if is_instance_valid(zelt.pflanze) and zelt.pflanze else {})
+	if not gen.is_empty(): ProgEigenart.baue(self, kasten(_k, "Was diese Pflanze anders macht"), gen, true)
 	_molekuel(kasten(_k, "Ein Molekül ansehen"))
 	if ch() == null or ch().gesamt.is_empty():
 		kasten(_k, "In deiner Pflanze").add_child(text("Im Zelt wächst noch nichts. Starte dort eine Pflanze, dann steht hier jede Reaktion und jedes Atom.", LEISE))

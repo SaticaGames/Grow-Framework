@@ -277,3 +277,8 @@ Biegen und Chemie
 41. Bernacchi u. a. 2001, Temperatur und RuBisCO, https://doi.org/10.1111/j.1365-3040.2001.00668.x
 42. Saloner, Bernstein 2020, Stickstoff und Verteilung in Cannabis, https://pmc.ncbi.nlm.nih.gov/articles/PMC7704455
 43. Jin u. a. 2020, Inhaltsstoffe in Blüte, Laub, Rinde und Wurzel, https://doi.org/10.1038/s41598-020-60172-6
+
+Verschieden und dicht
+44. Alter u. a. 2024, Tageslänge und Gibberellin formen den Blütenstand, https://pmc.ncbi.nlm.nih.gov/articles/PMC11560369
+45. Spitzer-Rimon u. a. 2019, Aufbau der weiblichen Pflanze, https://pmc.ncbi.nlm.nih.gov/articles/PMC6454139
+46. Burgel u. a. 2020, Auxin und Cytokinin auf drei Sorten, https://pmc.ncbi.nlm.nih.gov/articles/PMC7355821

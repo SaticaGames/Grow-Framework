@@ -32,7 +32,20 @@ static func _m(tex: String, f:= Color.WHITE) -> Material:
         _mat[k] = m
     return _mat[k]
 
+# Was die Pflanze, die gerade gemalt wird, von den anderen unterscheidet.
+static var _breit:= 1.0
+static var _achse:= Vector3.UP       # entlang welcher Linie eine Blüte steht
+static var _ton:= Color.WHITE
+static func _wie_diese(p: GrowPflanze) -> void:
+    _breit = 1.0
+    _ton = Color.WHITE
+    if p.bau == null: return
+    _breit = p.bau.blattbreite
+    # Viel Chlorophyll: dunkles, bläuliches Grün. Wenig: hell und gelblich.
+    _ton = Color(1.14, 1.05, 0.80).lerp(Color(0.80, 0.93, 1.05), clampf((p.bau.chlorophyll - 0.72) / 0.56, 0.0, 1.0))
+
 static func baue(p: GrowPflanze) -> Node3D:
+    _wie_diese(p)
     if eigen.is_valid(): return eigen.call(p)
     _st = {}
     if p.bau != null:
@@ -290,6 +303,7 @@ static var _genau:= 1.0
 
 static func botanisch(p: GrowPflanze) -> Node3D:
     var a: GrowAufbau = p.bau
+    _wie_diese(p)
     a._sortiere()
     var r:= RandomNumberGenerator.new()
     r.seed = p.saat
@@ -306,8 +320,11 @@ static func botanisch(p: GrowPflanze) -> Node3D:
     var o:= Vector3(0, y0, 0)
     var lebt:= p.lebt()
     var welk: float = clampf((0.55 - p.saft) * 2.2, 0.0, 1.0) if lebt else 1.0
-    var holz:= _m("", Color(0.36, 0.46, 0.22) if lebt else Color(0.5, 0.42, 0.26))
-    var stielfarbe:= _m("", Color(0.45, 0.55, 0.26) if lebt else Color(0.5, 0.42, 0.26))
+    # Anthocyan färbt Stängel und Stiele rötlich, bei manchen kaum, bei manchen kräftig.
+    var lila: bool = not p.genom.is_empty() and GrowGenetik.lila(p.genom)
+    var rot: float = snappedf(clampf((a.anthocyan - 0.95) * 0.9 + (0.22 if lila else 0.0), 0.0, 0.8), 0.1)
+    var holz:= _m("", Color(0.36, 0.46, 0.22).lerp(Color(0.42, 0.24, 0.24), rot * 0.7) if lebt else Color(0.5, 0.42, 0.26))
+    var stielfarbe:= _m("", Color(0.45, 0.55, 0.26).lerp(Color(0.60, 0.25, 0.32), rot) if lebt else Color(0.5, 0.42, 0.26))
     var stiel_lila:= _m("", Color(0.5, 0.2, 0.38))
     var tex: String = BLATT[p.sorte.blatt]
     var n:= a.k_leben.size()
@@ -341,9 +358,9 @@ static func botanisch(p: GrowPflanze) -> Node3D:
         var t: int = a.k_trieb[i]
         if a.t_leben[t] == 0: continue
         var v: int = a.k_vor[i]
-        var hier: float = maxf(stammdicke * lerpf(0.25, 1.0, pow(last[i] / alles, 0.5)), 0.0013)
+        var hier: float = maxf(stammdicke * lerpf(0.05, 1.0, pow(last[i] / alles, 0.5)), 0.0014)
         var eigen_unten:= v >= 0 and a.k_trieb[v] == t
-        var unten: float = maxf(stammdicke * lerpf(0.25, 1.0, pow((last[v] if eigen_unten else last[i] + 0.5) / alles, 0.5)), 0.0013) if v >= 0 else hier * 1.12
+        var unten: float = maxf(stammdicke * lerpf(0.05, 1.0, pow((last[v] if eigen_unten else last[i] + 0.5) / alles, 0.5)), 0.0014) if v >= 0 else hier * 1.12
         # Ein Seitentrieb kommt schräg aus der Achsel und dreht dann in seine Richtung.
         var ta: Vector3 = tangente[v] if eigen_unten else (Vector3.UP if v < 0 else (a.k_ri[i] + a.k_ri[v] * 0.25).normalized())
         _bogen(holz, o + (a._orte[v] if v >= 0 else Vector3.ZERO), o + a._orte[i], ta, tangente[i], unten, hier, 4 if sparsam else 6)
@@ -380,16 +397,21 @@ static func botanisch(p: GrowPflanze) -> Node3D:
             _rohr(stiel_lila if zeichen == "p" else stielfarbe, o + a._orte[i], kopf, 0.0012, 3)
             # Pralle Blätter stehen leicht schräg nach oben, durstige hängen am Stiel herunter.
             var neig: float = lerpf(0.12, -1.25, welk) - lang * 0.9 + r.randf_range(-0.1, 0.1)
-            _hand(_m(bild), kopf, aus, neig, lang, finger, Color(hell, hell, hell))
+            _hand(_m(bild), kopf, aus, neig, lang, finger, Color(hell, hell, hell) * (_ton if lebt and bild == tex else Color.WHITE))
 
     # Blüten: jede so dick, wie sie wirklich ist. Bei sehr vielen bekommt jede weniger Kelche,
     # sonst dauert das Malen zu lange. Auf dem Bild sind sie dann ohnehin kleiner.
     var bluehend:= 0
     for g in a.k_knospe: if g >= 0.01: bluehend += 1
     _genau = clampf(110.0 / maxf(bluehend, 1.0), 0.3, 1.0)
+    var darueber:= PackedInt32Array()     # der nächste Knoten am selben Trieb
+    darueber.resize(n)
+    darueber.fill(-1)
+    for i in n: if a.k_vor[i] >= 0 and a.k_trieb[a.k_vor[i]] == a.k_trieb[i]: darueber[a.k_vor[i]] = i
     var kn: Material = _m("knospe%d" % p.sorte.knospe if lebt else "knospe_trocken")
     var reif: float = snappedf(clampf(p.bluete, 0.0, 1.4), 0.1)
     var narbe: Color = Color(0.95, 0.94, 0.85).lerp(Color(0.86, 0.45, 0.16), clampf((reif - 0.45) * 1.9, 0.0, 1.0)).lerp(Color(0.5, 0.26, 0.14), clampf((reif - 1.0) * 2.2, 0.0, 1.0))
+    if lila: _ton = _ton * Color.WHITE.lerp(Color(1.10, 0.62, 1.25), clampf((reif - 0.55) * 1.6, 0.0, 1.0) * clampf(0.35 * a.anthocyan, 0.15, 0.7))
     for i in n:
         if a.t_leben[a.k_trieb[i]] == 0: continue
         if a.k_pollen[i] == 1:
@@ -400,10 +422,22 @@ static func botanisch(p: GrowPflanze) -> Node3D:
         # Die oberste Knospe eines Triebes sitzt auf der Spitze, die anderen in der Achsel.
         var az2: float = a.t_azimut[a.k_trieb[i]] + float(a.k_nr[i]) * (PI * 0.5 if GrowAufbau.paarweise(a.k_nr[i]) else 2.399)
         var spitze: bool = a.k_nr[i] >= a.t_nr[a.k_trieb[i]]
-        # 1 g trockene Blüte sind frisch etwa 11 cm³.
-        var rad: float = pow(a.k_knospe[i] * 11.0 / 6.2, 0.3333) * 0.01
+        # 1 g trockene Blüte sind frisch gut 4 g. Mit der Luft zwischen den Kelchen füllt das etwa
+        # 20 cm³, bei lockeren Blüten mehr, bei festen weniger. Geschätzt nach Größe und Gewicht üblicher Colas.
+        var voll: float = a.k_knospe[i] * 20.0e-6 / a.dichte
+        var rad: float = pow(voll / 6.2, 0.3333)
         var fuss: Vector3 = o + a._orte[i]
-        if spitze or a.k_knospe[i] > 0.6: _bluete(kn, _m(tex), narbe, fuss - Vector3(0, rad * 0.8, 0), rad, rad * 3.4, reif, r)
+        if spitze:
+            _bluete(kn, _m(tex), narbe, fuss - Vector3(0, rad * 0.8, 0), rad, rad * 3.4, reif, r)
+            continue
+        var ueber: int = darueber[i]
+        var platz: float = a._orte[i].distance_to(a._orte[ueber]) if ueber >= 0 else rad * 3.0
+        if a.k_knospe[i] > 0.12:
+            # Die Blüten eines Knotens wachsen am Stängel hoch, bis sie an die nächsten stoßen.
+            var lang: float = clampf(platz * 1.12, rad * 1.9, rad * 5.0)
+            _achse = ((a._orte[ueber] - a._orte[i]).normalized() if ueber >= 0 else Vector3.UP)
+            _bluete(kn, _m(tex), narbe, fuss - _achse * rad * 0.35, sqrt(voll / (lang * 2.3)), lang, reif, r)
+            _achse = Vector3.UP
         else: for s in [0.0, PI]: _bluete(kn, _m(tex), narbe, fuss + Vector3(cos(az2 + s), 0.2, sin(az2 + s)) * rad * 0.9, rad * 0.8, rad * 2.2, reif, r)
     if p.schimmel > 0.0:
         var dickste:= 0
@@ -485,7 +519,7 @@ static func _hand(m: Material, p: Vector3, aus: Vector3, neig: float, lang: floa
         var ab: float = float(k - mitte) / maxf(mitte, 1)
         var ri: Vector3 = vor * cos(ab * weit) + seite * sin(ab * weit)
         var l: float = lang * _fingerlaenge(k, finger)
-        _blatt(m, p, ri, l, l * 0.135, l * 0.13, f, hoch)
+        _blatt(m, p, ri, l, l * 0.135 * _breit, l * 0.13, f, hoch)
 
 # Ein Finger: zwei Stücke, damit er sich nach unten biegt. Die Zacken macht die Textur.
 static func _blatt(m: Material, p: Vector3, ri: Vector3, lang: float, breit: float, haengt: float, f: Color, hoch:= Vector3.UP) -> void :
@@ -518,7 +552,7 @@ static func _bluete(kn: Material, blatt: Material, narbe: Color, p: Vector3, rad
         # Tropfenform: unten rund, nach oben spitz.
         var rr: float = rad * 0.62 * sqrt(maxf(sin(pow(t, 0.75) * PI), 0.0)) + kelch * 0.15
         var aus:= Vector3(sin(w), 0, cos(w))
-        var q: Vector3 = p + aus * rr + Vector3(0, t * h, 0)
+        var q: Vector3 = p + aus * rr + _achse * (t * h)
         var g: float = kelch * r.randf_range(0.85, 1.25)
         var hell: float = r.randf_range(0.82, 1.0) * lerpf(0.86, 1.0, t)
         _rund_farbe(kn, q - Vector3(0, g * 0.6, 0), [[0.0, g * 0.5], [g * 0.8, g], [g * 2.3, 0.0]], 4, Color(hell, hell, hell))
@@ -542,6 +576,11 @@ static func _bluete_fein(_kn: Material, blatt: Material, narbe: Color, p: Vector
     var kelch: float = clampf(rad * 0.42, 0.0026, 0.0068) / pow(_genau, 0.35)
     var voll: float = clampf(h * rad / (kelch * kelch) * 1.25 * _genau, 3.0, 64.0)
     var zahl: int = ceili(voll)
+    var quer1:= Vector3.RIGHT
+    var quer2:= Vector3.BACK
+    if _achse != Vector3.UP:
+        quer1 = _achse.cross(Vector3.BACK if absf(_achse.z) < 0.9 else Vector3.RIGHT).normalized()
+        quer2 = quer1.cross(_achse)
     for i in zahl:
         r.seed = grund + i * 131
         var da: float = clampf(voll - i, 0.0, 1.0)   # der jüngste Kelch wächst gerade erst
@@ -549,12 +588,12 @@ static func _bluete_fein(_kn: Material, blatt: Material, narbe: Color, p: Vector
         if t > 1.0: t = 1.0
         var w: float = i * 2.399 + r.randf() * 0.5
         var rr: float = rad * 0.72 * sqrt(maxf(sin(pow(t, 0.72) * PI * 0.96 + 0.06), 0.0))
-        var aus:= Vector3(sin(w), 0, cos(w))
+        var aus: Vector3 = quer1 * sin(w) + quer2 * cos(w)
         var g: float = kelch * r.randf_range(0.9, 1.25) * (0.35 + 0.65 * da)
-        var achse: Vector3 = (aus * lerpf(0.95, 0.15, t) + Vector3.UP).normalized()
-        var q: Vector3 = p + aus * rr + Vector3(0, t * h * 0.94, 0)
+        var achse: Vector3 = (aus * lerpf(0.95, 0.15, t) + _achse).normalized()
+        var q: Vector3 = p + aus * rr + _achse * (t * h * 0.94)
         var ton: float = r.randf()
-        var f: Color = Color(0.25, 0.40, 0.17).lerp(Color(0.46, 0.58, 0.30), ton).lerp(Color(0.52, 0.52, 0.28), clampf((reif - 0.8) * 0.8, 0.0, 0.5))
+        var f: Color = Color(0.25, 0.40, 0.17).lerp(Color(0.46, 0.58, 0.30), ton).lerp(Color(0.52, 0.52, 0.28), clampf((reif - 0.8) * 0.8, 0.0, 0.5)) * _ton
         _tropfen(haut, q, achse, g, g * 2.5, f)
         if i % 2 == 0:
             for s in 2:
@@ -574,8 +613,8 @@ static func _bluete_fein(_kn: Material, blatt: Material, narbe: Color, p: Vector
     for i in clampi(int(h / 0.014 * _genau), 1, 6):
         r.seed = grund - 17 * (i + 1)
         var w2: float = i * 2.4 + 0.5
-        var aus2:= Vector3(sin(w2), 0, cos(w2))
-        _hand(blatt, p + aus2 * rad * 0.5 + Vector3(0, h * (0.08 + 0.15 * i), 0), aus2, 0.45, clampf(rad * 2.4, 0.012, 0.05), 3, Color(0.95, 0.95, 0.95))
+        var aus2: Vector3 = quer1 * sin(w2) + quer2 * cos(w2)
+        _hand(blatt, p + aus2 * rad * 0.5 + _achse * (h * (0.08 + 0.15 * i)), aus2, 0.45, clampf(rad * 2.4, 0.012, 0.05), 3, Color(0.95, 0.95, 0.95) * _ton)
 
 # Ein Kelch: unten rund, oben spitz, entlang einer Achse.
 static func _tropfen(m: Material, p: Vector3, achse: Vector3, rad: float, lang: float, f: Color) -> void :

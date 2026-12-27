@@ -979,9 +979,14 @@ func _topfflaeche() -> float: return clampf(0.055 + topf_liter * 0.016, 0.03, 1.
 func baue_auf() -> void :
     var fl: float = standflaeche if standflaeche > 0.0 else _topfflaeche()
     bau = GrowAufbau.new(fl, saat)
-    bau.wuchs_sorte = clampf(gen("wuchs"), 0.5, 1.5)
-    bau.hoehe_sorte = clampf(gen("hoehe") / 0.78, 0.4, 2.0)
+    # Ein Viertel weniger Fotosynthese summiert sich über drei Monate zu einem Drittel vom Ertrag.
+    # Darum gedämpft: Geschwister liegen am Ende etwa 15 bis 20 % um ihr Mittel.
+    bau.wuchs_sorte = clampf(sorte.wuchs * pow(float(pheno.get("wuchs", 1.0)), 0.55), 0.5, 1.5)
+    # Geschwister sind verschieden hoch, aber nicht dreimal so hoch: Die Streuung ums Mittel ist gedämpft.
+    bau.hoehe_sorte = clampf(sorte.hoehe / 0.78 * pow(float(pheno.get("hoehe", 1.0)), 0.75), 0.4, 2.0)
     bau.ertrag_sorte = clampf(gen("ertrag") / 80.0, 0.4, 1.6)
+    var eigen: Dictionary = GrowGenetik.werk(genom) if not genom.is_empty() else {}
+    for w in eigen: bau.set(w, eigen[w])
     bau.bestand_sorte = sorte.bestand
     boden = GrowBoden.neu(substrat.id, topf_liter, raffer())
     if steckling:
@@ -1089,11 +1094,12 @@ func _schritt_botanisch(m: float) -> void :
     spalt = GrowBiologie.spalt(vpd, saft, hell, float(u.co2))
 
     # 3. Nährstoffe: Sie nimmt, was ihr fehlt, so schnell der Boden es hergibt.
-    var alltag: float = maxf(maxf(bau.letzte_bilanz, 0.0), bau.masse() * 0.012) + 0.004
+    var gramm: float = bau.masse()
+    var alltag: float = maxf(maxf(bau.letzte_bilanz, 0.0), gramm * 0.012) + 0.004
     var mangel_neu:= 0.0
     for e in GrowAufbau.STOFFE:
         var bed: float = GrowBoden.BEDARF[e]
-        var offen: float = bau.bedarf(e)
+        var offen: float = bau.bedarf(e, gramm)
         var kam:= 0.0
         if tank:
             var anteil: float = {"n": 0.16, "p": 0.035, "k": 0.20, "ca": 0.11, "mg": 0.035, "s": 0.04, "fe": 0.004}[e]
@@ -1102,7 +1108,7 @@ func _schritt_botanisch(m: float) -> void :
             if tank.liter > 0.5: tank.ec = maxf(0.0, tank.ec - kam / schnell / 640.0 / tank.liter)
         else: kam = boden.aufnahme(e, offen, bed * alltag, dp)
         bau.vorrat[e] = float(bau.vorrat.get(e, 0.0)) + kam
-        var st: float = bau.stand(e)
+        var st: float = bau.stand(e, gramm)
         _versorgt[e] = clampf(st, 0.0, 1.0)
         if speicher.has(e): speicher[e] = _versorgt[e]
         # Bis 15 % unter satt sieht und merkt man nichts.

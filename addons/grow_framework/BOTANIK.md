@@ -52,13 +52,13 @@ Geeicht ist der Kern an einem echten Versuch (Rodriguez-Morrison u.a. 2021), der
 
 | Licht | Ertrag gemessen | Modell | Blütenanteil gemessen | Modell |
 |---|---|---|---|---|
-| 120 µmol | 116 g/m² | 115 g/m² | 56 % | 51 % |
-| 300 µmol | 159 g/m² | 171 g/m² | 58 % | 58 % |
-| 600 µmol | 231 g/m² | 228 g/m² | 61 % | 62 % |
-| 900 µmol | 303 g/m² | 312 g/m² | 64 % | 67 % |
-| 1200 µmol | 375 g/m² | 410 g/m² | 67 % | 70 % |
-| 1500 µmol | 447 g/m² | 466 g/m² | 70 % | 71 % |
-| 1800 µmol | 519 g/m² | 519 g/m² | 73 % | 72 % |
+| 120 µmol | 116 g/m² | 111 g/m² | 56 % | 50 % |
+| 300 µmol | 159 g/m² | 168 g/m² | 58 % | 57 % |
+| 600 µmol | 231 g/m² | 225 g/m² | 61 % | 61 % |
+| 900 µmol | 303 g/m² | 307 g/m² | 64 % | 65 % |
+| 1200 µmol | 375 g/m² | 398 g/m² | 67 % | 68 % |
+| 1500 µmol | 447 g/m² | 467 g/m² | 70 % | 69 % |
+| 1800 µmol | 519 g/m² | 534 g/m² | 73 % | 70 % |
 
 - Zwischen den Endwerten ist der gemessene Blütenanteil als Gerade gerechnet.
 - Die Modellwerte stammen von anderen Pflanzen als denen, an denen geeicht wurde. An den
@@ -185,22 +185,64 @@ halten.
   Stück die Knospen aus.
 - Triebe neigen sich weg von ihren Nachbarn.
 
-Wer nie Hand anlegt, bekommt auf die letzte Stelle dieselbe Pflanze wie in 4.5 (`test/form.gd`, `test/lst.gd`).
 Tempo, Steifheit und wie stark die Triebe ausweichen sind geschätzt.
 
-Im Modell bringt beides kaum mehr Ertrag, gleiche Tage und gleiches Licht vorausgesetzt (`test/form_ertrag.gd`,
+Im Modell bringt beides nicht mehr Ertrag, gleiche Tage und gleiches Licht vorausgesetzt (`test/form_ertrag.gd`,
 je 3 Pflanzen, 40 Tage Wachstum):
 
 | Platz | frei | getoppt | LST, alle 3 Tage | Scrog |
 |---|---|---|---|---|
-| 0,25 m² | 54 g, 139 cm | 55 g, 90 cm | 55 g, 76 cm | 54 g, 36 cm |
-| 0,6 m² | 136 g, 154 cm | 140 g, 103 cm | 138 g, 75 cm | 139 g, 47 cm |
-| 1,0 m² | 243 g, 160 cm | 240 g, 106 cm | 248 g, 73 cm | 245 g, 53 cm |
+| 0,25 m² | 48 g, 144 cm | 49 g, 101 cm | 48 g, 76 cm | 47 g, 51 cm |
+| 0,6 m² | 119 g, 147 cm | 120 g, 104 cm | 117 g, 70 cm | 115 g, 55 cm |
+| 1,0 m² | 209 g, 149 cm | 214 g, 102 cm | 203 g, 65 cm | 198 g, 54 cm |
 
 Sicher ist also nur, dass sie niedrig bleibt. Einen sauberen Versuch dazu haben wir nicht gefunden. Getoppte
 Pflanzen brachten in einem Versuch 13 % mehr Blüte (Crispim Massuela u. a. 2022), das zeigt das Modell nicht.
 
 Zeichnet dein Spiel sein eigenes Netz: `GrowBild.netz_malen = false`.
+
+## Jede Pflanze ist anders (seit 4.7)
+
+`GrowGenetik.werk(genom)` sagt, wie viel ein Korn von elf Dingen hat. 1.0 ist der Durchschnitt der Sorte. Je
+Eintrag gibt es vier Genorte mit zwei Allelen, vererbt wie alles andere. `GrowAufbau` rechnet damit:
+
+| Stoff oder Eigenschaft | Geschwister streuen um | was viel davon macht |
+|---|---|---|
+| `auxin` | 20 % | Die Spitze hält die Seitentriebe klein |
+| `cytokinin` | 18 % | Mehr Knospen treiben aus |
+| `gibberellin` | 11 % | Längere Stücke, stärkeres Strecken |
+| `rubisco` | 6 % | Mehr Zucker je Blatt |
+| `atmung` | 7 % | Mehr Zucker geht für den Erhalt drauf |
+| `chlorophyll` | 10 % | Dunkler, nutzt schwaches Licht besser |
+| `lignin` | 15 % | Verholzt früher, steht gerader |
+| `anthocyan` | 30 % | Rötliche Stiele, mit dem Gen P lila Blüten |
+| `winkel` | 16 % | Zweige stehen weiter ab |
+| `blattbreite` | 13 % | Breitere Blattfinger |
+| `dichte` | 15 % | Knoten rücken in der Blüte enger zusammen, Blüten fester |
+
+Dazu `bau.zufall(nr, was)`: Entwicklungsrauschen für jeden Trieb und jeden Knoten, fest an die Saat gebunden. Darum
+werden auch Stecklinge einer Mutter nicht gleich.
+
+Belegt ist die Richtung: Auxin auf Cannabis macht Seitentriebe kürzer (Burgel u. a. 2020), Gibberellin streckt
+(Alter u. a. 2024). Wie stark Geschwister streuen, hat niemand gemessen, das ist geschätzt. Am Ende liegen
+Geschwister in Höhe und Ertrag meist 12 bis 25 % um ihr Mittel.
+
+**Strecken und Verdichten:** Nach dem Umstellen strecken sich die Stücke erst schnell, danach bleiben neue kurz
+(Alter u. a. 2024, Spitzer-Rimon u. a. 2019). Im Modell schrumpfen sie auf etwa ein Viertel. Liegt die Pflanze im
+Netz, geht in dieser Zeit mehr Zucker in die Blätter der neuen Triebe.
+
+## Zelt und Raum (seit 4.7)
+
+    var z := GrowZelt.new()
+    add_child(z)
+    z.baue(Vector3(1.2, 2.0, 1.2), "zelt", 11.0, GrowZelt.plaetze(4, 1.2, 1.2))   # Breite, Höhe, Tiefe
+    z.lampe_auf(1.4)                # Meter über dem Boden
+    z.netz(0.46)                    # Netz über die ganze Fläche
+    z.sieh_von(kamera.global_position)   # jede Wand, die im Weg steht, verschwindet
+    z.offen = true                  # für Nahaufnahmen auch die vorderen Pfosten
+
+`GrowZelt.lampen(b, t)` verteilt Lampen passend zur Fläche, `passt(n, b, t, liter)` sagt, ob so viele Töpfe
+nebeneinander stehen können. Alles besteht aus Formen mit Farben an den Ecken, ohne Bilddateien.
 
 ## Chemie (seit 4.6)
 
@@ -215,7 +257,7 @@ ganzen Molekülen (bis 33 Stellen), darum fehlt am Ende kein Atom:
     c.liste()                       # die Reaktionen des Tages, die größte zuerst
     GrowChemie.gleichung(GrowChemie.reaktion("cbga"))   # 14 C6H12O6 -> 3 C22H32O4 + 18 CO2 + 36 H2O
 
-Es ändert nichts am Wachstum. Das Buch wiegt an jedem Tag auf 0,1 % so viel wie das Modell, und der Zucker
+Das Buch schreibt mit, es ändert nichts am Wachstum. Was die Pflanzen unterscheidet, steht in `GrowGenetik.werk()`. Das Buch wiegt an jedem Tag auf 0,1 % so viel wie das Modell, und der Zucker
 reicht immer für alles, was gebaut wird (`test/chemie.gd`). Kostet rund 2,5 ms je Pflanzentag.
 
 ## Trocknen, Trimmen, Aushärten

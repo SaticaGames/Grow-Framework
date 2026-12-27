@@ -212,6 +212,34 @@ func _ready() -> void:
 	var frueh: String = GrowChemie.text(zt.sim.chemie.zaehle("C", "blatt"))
 	zt.sim.gehe_zu(ende2)
 	pr("Chemie macht beim Spulen mit", frueh != stand and GrowChemie.text(zt.sim.chemie.zaehle("C", "blatt")) == stand and zt.sim.chemie.stimmt(), "%s Atome C im Blatt" % stand)
+	# Mehrere Pflanzen im Zelt
+	zt._zelt = {"art": "zelt", "b": 1.2, "t": 1.2, "h": 2.0}; zt._anzahl = 3; zt._form = "frei"; zt._topf = 11.0
+	zt.neue_pflanze("white_widow", {}, 4711); zt.laufe(0)
+	for i in 24 * 15: zt.sim.stunde()
+	zt._malen = 0.0; zt._process(0.1)
+	pr("Drei Pflanzen, Zelt steht", zt.sim.zahl == 3 and zt.kammer.zelt != null and zt.kammer.ansicht == "zelt" and zt._pfeile[1].visible)
+	zt._pfeile[1].pressed.emit()
+	pr("Pfeil holt die nächste", zt.sim.wahl == 1)
+	zt._sicht.nah.pressed.emit(); zt._malen = 0.0; zt._process(0.1)
+	pr("Nah zeigt nur sie", zt.kammer.ansicht == "nah" and zt.sim.stellen.filter(func(x): return x.pflanze.visible).size() == 1 and zt.p().visible)
+	zt._sicht.oben.pressed.emit(); zt._malen = 0.0; zt._process(0.1)
+	var orte: Array = zt.sim.plaetze.map(func(x): return x.ort)
+	var wo: Vector2 = zt.kammer.kamera.unproject_position(zt.kammer._teller.global_transform * Vector3(orte[2].x, 0.1, orte[2].y)) / Vector2(zt.kammer.size)
+	pr("Antippen von oben trifft die dritte", zt.kammer.triff(wo, orte, 0.4) == 2, str(wo))
+	zt._alle = false
+	zt._tu(func(): return zt.p().toppe(), "Spitze abgeschnitten.", "Geht nicht")
+	var getoppt := []
+	zt.sim.jede(func(): getoppt.append(zt.p().bau.t_spitze[0] == 0))
+	pr("Nur die gewählte wird getoppt", getoppt == [false, true, false], str(getoppt))
+	zt._alle = true
+	zt._tu(func(): return zt.p().toppe(), "Spitze abgeschnitten.", "Geht nicht")
+	getoppt.clear()
+	zt.sim.jede(func(): getoppt.append(zt.p().bau.t_spitze[0] == 0))
+	pr("Alle auf einmal", getoppt == [true, true, true], str(getoppt))
+	zt._zelt = {"art": "zelt", "b": 0.6, "t": 0.6, "h": 1.6}; zt._anzahl = 9; zt._topf = 25.0
+	zt.neue_pflanze("white_widow", {}, 4711); zt.laufe(0)
+	pr("Mehr Töpfe als Platz geht nicht", zt.sim.zahl == 1, "%d Pflanzen" % zt.sim.zahl)
+	zt._anzahl = 1; zt._topf = 11.0; zt._sicht.zelt.pressed.emit()
 	zahl_laeufe = aw.liste.size()
 	# Aussehen wechseln: gleiche Daten, gleiche Pflanze, alle Seiten noch da
 	var z: ProgPflanze = g.seiten.pflanze

@@ -1,7 +1,19 @@
-# Grow Framework 4.6
+# Grow Framework 4.7
 
 Anbau, Zucht und Haschisch als Addon für Godot 4.3 oder neuer. Es braucht nichts aus einem
 anderen Spiel. Die Recherche dahinter steht in `PFLANZE.md`.
+
+## Neu in 4.7
+
+- **Jede Pflanze ist einzigartig** (`GrowGenetik.werk()`): Jedes Korn hat eigene Mengen von elf Stoffen und Eigenschaften, von
+  Auxin und Gibberellin bis RuBisCO. Sie werden vererbt, und das Wachstum hängt daran. Dazu Zufall beim Wachsen:
+  Kein Trieb und kein Blatt ist genau wie das andere. Farbe, Blattform und Stiele sieht man auch.
+- **Blüten werden zu Colas:** Nach dem Strecken rücken die Knoten zusammen, neue Triebe bekommen eigene Blätter. Im Scrog standen
+  vorher kahle Stiele über dem Netz.
+- **`GrowZelt`**: Zelt oder Raum in echter Größe als 3D-Modell, dazu `GrowZelt.plaetze()`, `lampen()`, `passt()`.
+- **Für Spiele wichtig:** Pflanzen wachsen anders als in 4.6, bei gleichem Durchschnitt. Der Lichtversuch, an dem das Modell geeicht
+  ist, passt weiter. Alte Spielstände laden, alte Genome bekommen feste Werte dazu. `bau.wand` hält Triebe innerhalb
+  einer Fläche.
 
 ## Neu in 4.6
 

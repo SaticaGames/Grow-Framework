@@ -39,7 +39,7 @@ Die Namen dort bleiben, die Werte sind frei. Neue Werte und Funktionen sind erla
 | Wissen | Suche und Gebiete | Einträge |
 | Harzbuch | Sammlung in Reihen, ein Stück: Bild | Daten |
 | Rechner | drei Spalten | |
-| Zelt | Pflanze in 3D, Zeitleiste, Spulknöpfe | Reiter und Kästen |
+| Zelt | Zelt oder Pflanze in 3D mit den Knöpfen Zelt, Nah, Oben, Zeitleiste, Spulknöpfe | Reiter und Kästen |
 | Auswertung | welcher Grow, Vergleich, Tag | Kennzahlen, Text, 13 Diagramme |
 | Chemie | drei Spalten: Molekül, Reaktionen, Atome | |
 | Grow-Berichte | Balduin, Aufbau, Ernte | Wochen |
@@ -88,3 +88,14 @@ Gruppen: `tagebuch hilfe wissen rechner zelt auswertung labor`.
 
 Arbeite auf einem eigenen Zweig (`ui`), der von `ausbau` abgeht. So kommen sich Aussehen und
 Inhalt nicht in die Quere.
+
+## Neu in 4.7: Zelt und mehrere Pflanzen
+
+- `GrowZelt` (im Framework) ist das 3D-Modell von Zelt und Raum. Farben stehen oben in der Datei als Konstanten.
+- `ProgKammer.zeige("zelt" / "nah" / "oben")` wechselt die Ansicht, `blick_zelt()` setzt Kamera und Licht.
+- `ProgGrundriss` malt das Zelt von oben (Töpfe, Lampen, Tür) in den Farben des Stils, zum Antippen.
+- `ProgVorschau` zeigt das leere Zelt mit einer Figur von 1,75 m. Gemalt wird nur, wenn sich etwas ändert.
+- `ProgEigenart` baut den Kasten mit den Hormonen und Enzymen, im Zelt und auf der Seite Chemie.
+- Die acht Bilder zum Auswählen liegen in `zelte/` und kommen aus `test/zelt_symbole.tscn`. Nach Änderungen an
+  `GrowZelt` neu malen lassen.
+- Bilder zum Prüfen: `test/bilder_pc.tscn -- anbau`

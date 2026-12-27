@@ -120,8 +120,20 @@ func starte(saat: int, plan := {}, echt := {}, thema := "") -> void:
 		return ber.merke(x), spur)
 	if l: l.queue_free()
 	if _laeuft != ich or not is_instance_valid(_uhr): return
-	_uhr.visible = false
 	if ber.ende.is_empty(): return
+	if ber.ende.wie == "ernte" and int(plan.pflanzen) > 1:
+		var je := [ber.ende.gramm]
+		for q in ber.geschwister():
+			_uhr.text = "Pflanze %d von %d ..." % [je.size() + 1, plan.pflanzen]
+			var g: GrowLauf = await GrowLauf.laufe(self, self, q, func(x):
+				if _laeuft != ich: x.fertig = true
+				return false)
+			if g == null: return
+			je.append(g.gramm())
+			g.queue_free()
+			if _laeuft != ich or not is_instance_valid(_uhr): return
+		ber.alle(je)
+	_uhr.visible = false
 	_spur = spur
 	_schluss(ber)
 
@@ -190,10 +202,11 @@ func _schluss(b: GrowBericht) -> void:
 	h.add_child(v)
 	v.add_child(text(e.satz, GELB))
 	if e.wie != "tot":
-		v.add_child(stil.text("%d g je Pflanze" % roundi(e.gramm), PAPIER, ProgAussehen.TITEL))
-		v.add_child(text("%d g insgesamt, %s g je Watt" % [roundi(e.gesamt), GrowStil.komma(e.g_watt, 2)], LEISE))
+		v.add_child(stil.text("%d g" % roundi(e.gesamt) if e.has("je") else "%d g je Pflanze" % roundi(e.gramm), PAPIER, ProgAussehen.TITEL))
+		if e.has("je"): v.add_child(text("Jede ein eigenes Korn: %s. Die Bilder zeigen die erste." % b.einzeln(), LEISE))
+		v.add_child(text("%s g je Watt" % GrowStil.komma(e.g_watt, 2), LEISE))
 		if e.schimmel > 0.03: v.add_child(text("Ein Teil war verschimmelt und musste weg.", ROT))
-		_balken(k, [["Dieser Grow", e.gramm, GELB]] + ([["In echt", float(_echt.gramm), GRUEN]] if _echt.has("gramm") else []) + [["Üblich in Deutschland, drinnen mit Lampe", 35.0, BLAU]])
+		_balken(k, [["Dieser Grow, je Pflanze", e.get("mittel", e.gramm), GELB]] + ([["In echt", float(_echt.gramm), GRUEN]] if _echt.has("gramm") else []) + [["Üblich in Deutschland, drinnen mit Lampe", 35.0, BLAU]])
 		k.add_child(text("Vergleich: %s, %s." % [GrowDaten.QUELLEN.geisenheim.name, GrowDaten.QUELLEN.geisenheim.wer], LEISE))
 	if not _echt.is_empty(): k.add_child(text("Das Modell kennt nur die Eckdaten. Weicht es ab, lag es an etwas, das nicht in den Zahlen steht.", LEISE))
 	_reel(ziel, b.plan, int(b.plan.saat))

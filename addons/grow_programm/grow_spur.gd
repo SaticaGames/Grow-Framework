@@ -13,7 +13,7 @@ const SPALTEN := {
 	"wasser": ["Wasser im Topf", "%", 0], "ph": ["pH im Topf", "", 1], "ec": ["Dünger im Topf", "EC", 1],
 	"ppfd": ["Licht an der Spitze", "µmol", 0], "stunden": ["Licht an", "Stunden", 1], "dli": ["Licht am Tag", "mol je m²", 1],
 	"temp": ["Temperatur", "Grad", 1], "feuchte": ["Luftfeuchte", "%", 0], "vpd": ["VPD", "kPa", 2],
-	"liter": ["Wasser bisher", "Liter", 1], "plage": ["Schädlinge", "%", 0], "schimmel": ["Schimmel", "%", 0], "reife": ["Blüte fertig", "%", 0]}
+	"liter": ["Wasser bisher", "Liter", 1], "plage": ["Schädlinge", "%", 0], "schimmel": ["Schimmel", "%", 0], "reife": ["Blüte fertig", "%", 0], "strom": ["Lampenstrom bisher", "kWh", 1]}
 # Was der Grower einstellt oder beeinflusst. Nur das kommt als Grund für einen Unterschied in Frage.
 const EINFLUSS := ["dli", "temp", "feuchte", "ec", "ph", "wasser"]
 const WER := {"Licht": "zu wenig Licht", "Temperatur": "die Temperatur", "Wasser": "das Wasser im Topf", "Durst": "zu wenig Wasser", "Nässe": "zu viel Wasser", "Salz": "zu viel Salz im Topf", "Luft": "die Luft (VPD)", "Nahrung": "die Nahrung",
@@ -28,6 +28,8 @@ var name := ""
 var sorte := ""
 var aufbau := ""
 var flaeche := 0.25
+var zelt := {}                # {"art", "b", "t", "h"} in Metern, leer ohne Zelt
+var zahl := 1                 # Pflanzen im Zelt. Alle Werte gelten für eine, bei mehreren im Durchschnitt.
 var ph_gut := [5.8, 6.8]
 var werte := {}               # Spalte -> PackedFloat32Array, ein Wert je Tag
 var phasen := []              # [[Tag, "Wachstum"], ...]
@@ -65,7 +67,7 @@ func bluete_ab() -> int:
 # Ein neuer Verlauf, der bis zum Tag t gleich ist. Diese Aufzeichnung bleibt, wie sie ist.
 func bis(t: int) -> GrowSpur:
 	var n := GrowSpur.new()
-	for f in ["name", "sorte", "aufbau", "flaeche", "ph_gut"]: n.set(f, get(f))
+	for f in ["name", "sorte", "aufbau", "flaeche", "ph_gut", "zelt", "zahl"]: n.set(f, get(f))
 	for s in SPALTEN: n.werte[s] = werte[s].slice(0, t + 1)
 	n.phasen = phasen.filter(func(x): return float(x[0]) <= t)
 	n.bremse = bremse.slice(0, t + 1)
@@ -107,7 +109,10 @@ func schnitt(spalte: String, von := 0) -> float:
 
 func gramm() -> float: return float(ende.gramm) if ende.has("gramm") else letzter("bluete") / 0.885
 # Strom für die Lampe über dieser einen Pflanze, wenn eine gute LED das Licht macht.
-func strom(bis_ := 99999) -> float: return summe("dli", bis_) * flaeche * 1000000.0 / (LED * AN_DER_PFLANZE) / 3600000.0
+func gesamt() -> float: return float(ende.get("gesamt", gramm() * zahl))
+# Mit Zelt hat die Lampe mitgezählt. Ohne wird aus dem Licht auf der Fläche zurückgerechnet.
+func strom(bis_ := 99999) -> float: return wert("strom", bis_) if not zelt.is_empty() else strom_gerechnet(bis_)
+func strom_gerechnet(bis_ := 99999) -> float: return summe("dli", bis_) * flaeche * 1000000.0 / (LED * AN_DER_PFLANZE) / 3600000.0
 
 # Bremsen nach Tagen sortiert: [["Licht", 38], ...]
 func bremsen(ab := {}) -> Array:
@@ -150,14 +155,23 @@ func urteil() -> Array:
 		var davor := []
 		for x in ereignisse: if x[1] in ["fehler", "warnung"] and x[2] != "Eingegangen" and float(x[0]) > float(ende.tag) - 21.0 and not davor.any(func(y): return y.begins_with(x[2])): davor.append("%s (Tag %d)" % [x[2], int(x[0])])
 		if not davor.is_empty(): l.append(["Davor: %s." % ", ".join(davor.slice(-4)), "warnung"])
+	elif ende.get("wie", "") == "ernte" and zahl > 1:
+		l.append(["An Tag %d geerntet, zusammen %d g getrocknete Blüten von %d Pflanzen." % [ende.tag, roundi(gesamt()), zahl], "gut"])
+		var je: Array = ende.get("je", [])
+		if je.size() == zahl:
+			var gut := je.find(je.max())
+			var klein := je.find(je.min())
+			l.append(["Pflanze %d brachte am meisten: %d g. Pflanze %d am wenigsten: %d g." % [gut + 1, roundi(je[gut]), klein + 1, roundi(je[klein])], ""])
+			if je[gut] > je[klein] * 1.25: l.append(["Gleiches Zelt, gleiche Pflege: Der Rest ist Erbgut und Platz unter der Lampe.", "leise"])
 	elif ende.get("wie", "") == "ernte": l.append(["An Tag %d geerntet, %d g getrocknete Blüten." % [ende.tag, roundi(gramm())], "gut"])
+	elif zahl > 1: l.append(["Sie wachsen noch: Tag %d, %s." % [n, phase_am(n)], ""])
 	else: l.append(["Sie wächst noch: Tag %d, %s." % [n, phase_am(n)], ""])
 	var z := zuwachs()
 	var best := Vector2.ZERO
 	for p in z: if p.y > best.y: best = p
-	if best.y > 0.05: l.append(["Am schnellsten wuchs sie um Tag %d mit %s g am Tag." % [int(best.x), _k(best.y)], ""])
+	if best.y > 0.05: l.append([("Am schnellsten wuchs sie um Tag %d mit %s g am Tag." if zahl == 1 else "Am schnellsten wuchsen sie um Tag %d, jede mit %s g am Tag.") % [int(best.x), _k(best.y)], ""])
 	var br := bremsen({"Wurzeln": JUNG}).filter(func(x): return not x[0] in ["CO2", "Nichts"] and x[1] >= 2)
-	if br.is_empty(): l.append(["Gebremst hat sie nichts Besonderes. Mehr ginge nur mit mehr CO2.", "gut"])
+	if br.is_empty(): l.append(["Gebremst hat nichts Besonderes. Mehr ginge nur mit mehr CO2.", "gut"])
 	for x in br.slice(0, 2 if br.size() > 1 and br[1][1] * 3 >= br[0][1] else 1):
 		l.append(["%s: %s, an %s." % ["Größte Bremse" if x == br[0] else "Dazu", WER.get(x[0], x[0]), _tage(x[1])], "warnung"])
 		var tipp: String = HILFT.get(x[0], tipps.get(x[0], ""))
@@ -173,7 +187,9 @@ func gegen(b: GrowSpur) -> Array:
 	var ga := gramm()
 	var gb := b.gramm()
 	var fertig := not ende.is_empty() and not b.ende.is_empty()
-	if fertig and maxf(ga, gb) > 0.5:
+	if fertig and zahl != b.zahl: l.append(["Zusammen %d g von %s gegen %d g von %s." % [roundi(gesamt()), _pfl(zahl), roundi(b.gesamt()), _pfl(b.zahl)], ""])
+	if fertig and zahl != b.zahl: l.append(["Auf die Fläche gerechnet: %d g je m² gegen %d g je m²." % [roundi(ga / maxf(flaeche, 0.01)), roundi(gb / maxf(b.flaeche, 0.01))], "gut" if ga / flaeche >= gb / b.flaeche else "fehler"])
+	elif fertig and maxf(ga, gb) > 0.5:
 		var d := ga - gb
 		if gb < 0.5: l.append(["%d g statt gar nichts bei „%s“." % [roundi(ga), b.name], "gut"])
 		else: l.append(["%s%d g gegen „%s“, das sind %s%d %%." % ["+" if d >= 0.0 else "−", absi(roundi(d)), b.name, "+" if d >= 0.0 else "−", absi(roundi(d / gb * 100.0))], "gut" if d >= 0.5 else ("fehler" if d <= -0.5 else "")])
@@ -189,6 +205,8 @@ func gegen(b: GrowSpur) -> Array:
 		var s: Array = SPALTEN[x[0]]
 		l.append(["Der größte Unterschied: %s, im Schnitt %s statt %s%s." % [s[0], _k(x[1], s[2]), _k(x[2], s[2]), (" " + s[1]) if s[1] != "" else ""], ""])
 	return l
+
+static func _pfl(n: int) -> String: return "1 Pflanze" if n == 1 else "%d Pflanzen" % n
 
 func gleich_bis(b: GrowSpur) -> int:
 	var n := mini(tage(), b.tage())
@@ -215,14 +233,15 @@ func tabelle() -> String:
 func speichern() -> Dictionary:
 	var w := {}
 	for s in SPALTEN: w[s] = Array(werte[s]).map(func(x): return snappedf(x, 0.001 if SPALTEN[s][2] >= 2 else 0.01))
-	return {"name": name, "sorte": sorte, "aufbau": aufbau, "flaeche": flaeche, "ph_gut": ph_gut, "werte": w, "phasen": phasen, "bremse": bremse, "tipps": tipps, "ereignisse": ereignisse, "ende": ende, "bericht": bericht}
+	return {"name": name, "sorte": sorte, "aufbau": aufbau, "flaeche": flaeche, "zelt": zelt, "zahl": zahl, "ph_gut": ph_gut, "werte": w, "phasen": phasen, "bremse": bremse, "tipps": tipps, "ereignisse": ereignisse, "ende": ende, "bericht": bericht}
 
 static func aus(d: Dictionary) -> GrowSpur:
 	var n := GrowSpur.new()
 	for f in ["name", "sorte", "aufbau"]: n.set(f, str(d.get(f, "")))
 	n.flaeche = float(d.get("flaeche", 0.25))
+	n.zahl = maxi(1, int(d.get("zahl", 1)))
 	for f in ["ph_gut", "phasen", "bremse", "ereignisse"]: if d.get(f) is Array: n.set(f, d[f])
-	for f in ["tipps", "ende", "bericht"]: if d.get(f) is Dictionary: n.set(f, d[f])
+	for f in ["tipps", "ende", "bericht", "zelt"]: if d.get(f) is Dictionary: n.set(f, d[f])
 	var w: Dictionary = d.get("werte", {})
 	var lang: int = w.get("hoehe", []).size()
 	for s in SPALTEN:

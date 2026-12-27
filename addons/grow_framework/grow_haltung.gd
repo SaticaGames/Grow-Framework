@@ -38,7 +38,9 @@ static func soll(a: GrowAufbau, i: int, frei:= false) -> Vector3:
 	if not frei and a.t_knoten[t] >= 0: w *= lerpf(0.30, 1.0, a.t_auf[t]) * (0.4 if a.netz_h > 0.0 and a.gebogen else 1.0)      # die Masche hält ihn gerade
 	w *= PI * 0.45
 	var r:= sin(w)
-	return Vector3(cos(a.t_kurs[t]) * r, cos(w), sin(a.t_kurs[t]) * r)
+	# Kein Stängel wächst schnurgerade: Jedes Stück weicht ein paar Grad ab.
+	var ab: Vector2 = a.k_eigen[i] if i < a.k_eigen.size() else Vector2.ZERO
+	return Vector3(cos(a.t_kurs[t]) * r + ab.x, cos(w), sin(a.t_kurs[t]) * r + ab.y).normalized()
 
 static func _dreh(von: Vector3, nach: Vector3) -> Quaternion:
 	return Quaternion(von, nach) if von.dot(nach) > -0.999 else Quaternion(von.cross(Vector3(0.31, 0.2, 0.93)).normalized(), PI)
@@ -73,7 +75,7 @@ static func bewege(a: GrowAufbau, tage: float, neu:= {}) -> float:
 		elif a.k_halt[i] == FREI or a.k_halt[i] == KNICK:
 			if v >= 0 and not a.k_ri[v].is_equal_approx(alt[v]): d = (_dreh(alt[v], a.k_ri[v]) * d).normalized()
 			if tage > 0.0 and a.k_halt[i] == FREI:
-				var w:= weich(a.k_alter[i])
+				var w:= weich(a.k_alter[i] * a.lignin)
 				if w > 0.0:
 					d = _zieh(d, soll(a, i), 1.0 - exp( - RICHTET * w * tage))
 					d = _zieh(d, natuerlich(a, i), 1.0 - exp( - GERADE * w * tage))
@@ -129,7 +131,7 @@ static func lege(a: GrowAufbau, t: int, kurs: Vector3, steil: float, art: int, d
 			if gelegt.has(v): d = (_dreh(a.k_ri[v], dv) * d).normalized()
 		var p: Vector3 = ort.get(v, a._orte[v] if v >= 0 else Vector3.ZERO)
 		if grenze > 0.0: k = _herum(a, p, k, a.k_intern[i], grenze, art == NETZ)
-		d = _bis(d, (k * cos(steil) + Vector3.UP * sin(steil)).normalized(), biegsam(a.k_alter[i]))
+		d = _bis(d, (k * cos(steil) + Vector3.UP * sin(steil)).normalized(), biegsam(a.k_alter[i] * a.lignin))
 		ort[i] = p + d * a.k_intern[i]
 		neu[i] = d
 		gelegt[i] = d

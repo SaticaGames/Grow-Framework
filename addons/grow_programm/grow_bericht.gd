@@ -65,8 +65,8 @@ static func wuerfle(saat: int, wunsch := {}) -> Dictionary:
 
 # Ausgesuchte Nummern, bei denen man den Fehler sieht und er etwas kostet (test/bericht_themen.gd).
 # Falscher pH und Trauermücken fehlen: Im Modell kosten sie so wenig, dass es nichts zu zeigen gibt.
-const THEMEN := {"zuviel_wasser": [8, 22, 23, 5], "durst": [17, 2, 9, 23, 15], "zuviel_duenger": [1, 9, 4, 7], "zuwenig_duenger": [22, 21, 2, 1], "hitze": [22, 3, 24, 17, 15],
-	"dunkel": [1, 15, 23, 16, 22], "feucht": [1, 16, 17, 22], "spinnmilben": [12, 15, 23, 17], "blattlaeuse": [1, 20, 16, 17, 22], "thripse": [4, 17, 3, 15], "mehltau": [5, 1, 16, 12], "lst": [6, 4, 2, 7, 1], "scrog": [6, 7, 2, 4, 1]}
+const THEMEN := {"zuviel_wasser": [8, 23, 22, 5], "durst": [2, 9, 17, 23, 15], "zuviel_duenger": [1, 9, 2, 4, 23], "zuwenig_duenger": [22, 21, 2], "hitze": [15, 22, 17, 3, 9],
+	"dunkel": [23, 16, 15, 9, 22], "feucht": [1, 16, 17, 22, 23], "spinnmilben": [19, 12, 9], "blattlaeuse": [1, 20, 16, 3, 22], "thripse": [4, 9, 17, 3, 15], "mehltau": [5, 16, 1, 13], "lst": [6, 4, 2, 7, 1], "scrog": [6, 7, 2, 4, 1]}
 # Themen, bei denen nichts schiefgeht: Hier geht es um die Technik.
 const TECHNIK := ["lst", "scrog"]
 const EHRLICH := "Einen sauberen Versuch, ob LST oder ein Netz mehr Ertrag bringt, haben wir nicht gefunden. Das Modell rechnet nur, was Licht, Blätter und Platz hergeben."
@@ -152,6 +152,27 @@ func _schluss(l: GrowLauf) -> void:
 		"hoehe": roundi(l.hoehe() * 100.0), "schimmel": l.pflanze.schimmel, "thc": l.pflanze.thc_jetzt(), "liter": l.liter, "fehler": l.plan.fehler, "umgestellt": l.umgestellt,
 		"was": "tot" if l.wie == "tot" else ("ernte_viel" if g > ref * 1.6 else ("ernte_mittel" if g > ref * 0.65 else "ernte_wenig"))}
 	ende["satz"] = GrowFigur.TOT.get(hauptfehler().get("id", ""), "Der Schaden war zu groß, sie konnte sich nicht mehr erholen.") if l.wie == "tot" else "Frisch gewogen %d g. Beim Trocknen gehen gut drei Viertel als Wasser weg." % roundi(ende.frisch)
+
+# Die anderen Pflanzen im selben Zelt: gleiche Pflege, gleiche Fehler, aber jede aus ihrem eigenen Korn.
+func geschwister() -> Array:
+	var l := []
+	for i in range(1, int(plan.pflanzen)):
+		var q: Dictionary = plan.duplicate()
+		q["saat"] = absi(hash([int(plan.saat), i, "geschwister"])) % 99999 + 1
+		l.append(q)
+	return l
+# je: Gramm von jeder Pflanze, die erste ist die aus dem Bericht.
+func alle(je: Array) -> void:
+	ende["je"] = je
+	ende.gesamt = je.reduce(func(a, x): return a + x, 0.0)
+	ende["mittel"] = ende.gesamt / je.size()
+	ende.g_watt = ende.gesamt / maxf(1.0, plan.watt)
+	if ende.wie != "tot" and je.size() > 1: ende.satz = "Alle zusammen frisch gewogen %d g. Beim Trocknen gehen gut drei Viertel als Wasser weg." % roundi(ende.gesamt * float(ende.frisch) / maxf(ende.gramm, 0.01))
+func einzeln() -> String:
+	var l: Array = ende.get("je", []).filter(func(x): return x > 0.5).map(func(x): return str(roundi(x)))
+	var tot: int = ende.get("je", []).size() - l.size()
+	var t: String = "" if l.is_empty() else (l[0] + " g" if l.size() == 1 else ", ".join(l.slice(0, -1)) + " und %s g" % l[-1])
+	return t if tot == 0 else "%s, %s" % [t, "eine ging ein" if tot == 1 else "%d gingen ein" % tot]
 
 # Der teuerste Fehler, gemessen daran, wie lange er lief. Leer, wenn alles glatt lief.
 func hauptfehler() -> Dictionary:

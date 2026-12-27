@@ -42,7 +42,7 @@ const DICHT_HELL:= 0.075     # je 1000 µmol
 # Wie viel in Holz und Laub geht und wie schnell altes Laub abgebaut wird, wenn sie blüht.
 # Geeicht am Ernteanteil derselben Studie: 56 % Blüte bei 120 µmol, 73 % bei 1800 µmol.
 const HOLZ:= 0.72
-const STRECK_LAUB:= 0.145
+const STRECK_LAUB:= 0.27
 const ALTERN:= 0.045
 const RUECK:= 0.45          # so viel vom Blatt holt sie zurück, der Rest fällt als Laub ab
 const KNOSPE_WIRKUNG:= 0.80 # Knospen kosten mehr: Harz und Öl sind teuer
@@ -68,6 +68,7 @@ var t_azimut:= PackedFloat32Array()
 var t_waerme:= PackedFloat32Array()
 var t_nr:= PackedInt32Array()
 var t_kraft:= PackedFloat32Array()      # wie gut er versorgt wird
+var t_eigen:= PackedFloat32Array()      # kein Trieb wächst genau wie der andere, um 1.0
 # --- Knoten ---
 var k_trieb:= PackedInt32Array()
 var k_nr:= PackedInt32Array()
@@ -88,6 +89,7 @@ var k_knospe:= PackedFloat32Array()     # g Trockenmasse
 var k_reife:= PackedFloat32Array()
 var k_pollen:= PackedByteArray()
 var k_ri:= PackedVector3Array()         # Richtung des Stücks unter dem Knoten
+var k_eigen:= PackedVector2Array()      # so weit weicht das Stück von der geraden Linie ab
 var k_halt:= PackedByteArray()          # was es hält: 0 nichts, 1 Schnur, 2 Netz, 3 geknickt
 var k_decke:= PackedFloat32Array()      # höher lässt die Schnur oder das Netz es nicht
 # --- Masse in Gramm Trockenmasse ---
@@ -107,6 +109,7 @@ var netz_masche:= 0.08
 var netz_kante:= 0.5
 var netz_guete:= 1.0        # 1 = sorgfältig geflochten
 var netz_flechten:= true    # noch einflechten oder schon wachsen lassen
+var wand:= Rect2()          # Platz zwischen den Wänden, vom Stamm aus gemessen (x und z). Leer = freie Bahn
 var haltung_nr:= 0          # zählt hoch, wenn sie sichtbar anders steht
 var saat_vorrat:= 0.055
 # --- Merkposten ---
@@ -123,6 +126,18 @@ var saat:= 1
 var wuchs_sorte:= 1.0
 var hoehe_sorte:= 1.0
 var ertrag_sorte:= 1.0
+# Was dieses eine Korn anders macht, aus GrowGenetik.werk(). 1 = wie der Durchschnitt der Sorte.
+var rubisco:= 1.0           # Fotosynthese je Blatt
+var atmung:= 1.0            # Zucker, den sie nur zum Leben braucht
+var chlorophyll:= 1.0       # wie dunkel das Grün ist und wie gut schwaches Licht genutzt wird
+var auxin:= 1.0             # hält die Seitentriebe zurück
+var cytokinin:= 1.0         # treibt Knospen aus
+var gibberellin:= 1.0       # streckt die Stängel
+var lignin:= 1.0            # wie früh ein Trieb verholzt
+var anthocyan:= 1.0         # Rot und Lila in Stielen und Blüten
+var winkel:= 1.0            # wie weit Seitentriebe abstehen
+var blattbreite:= 1.0
+var dichte:= 1.0            # wie gedrungen die Blüten sitzen
 # Wie gut die Sorte im dichten Bestand ihr Licht nutzt. 1 = die Sorte der Eichstudie.
 var bestand_sorte:= 1.0
 var _rng:= RandomNumberGenerator.new()
@@ -184,8 +199,18 @@ func saettige() -> void:
 
 func _neuer_trieb(an: int, az: float, w: float) -> int:
 	t_knoten.append(an); t_leben.append(1); t_spitze.append(1); t_winkel.append(w); t_fest.append(0); t_auf.append(1.0); t_kurs.append(az)
-	t_azimut.append(az); t_waerme.append(0.0); t_nr.append(0); t_kraft.append(1.0)
-	return t_leben.size() - 1
+	t_azimut.append(az); t_waerme.append(0.0); t_nr.append(0); t_kraft.append(1.0); t_eigen.append(1.0)
+	var t:= t_leben.size() - 1
+	if an >= 0:
+		t_eigen[t] = 1.0 + 0.16 * zufall(t, 1)
+		t_winkel[t] = clampf(w * winkel * (1.0 + 0.18 * zufall(t, 2)), 0.1, 1.0)
+	return t
+
+# Entwicklungsrauschen: Auch zwei Stecklinge derselben Mutter werden nicht gleich. -1 bis 1, für
+# dieselbe Pflanze und dasselbe Stück immer dieselbe Zahl, in der Mitte häufiger als am Rand.
+func zufall(nr: int, was: int) -> float:
+	var h:= hash(Vector3i(saat, nr, was))
+	return (float(h & 0xffff) + float((h >> 16) & 0xffff)) / 65535.0 - 1.0
 
 func _oberster(trieb: int) -> int:
 	for i in range(k_trieb.size() - 1, -1, -1): if k_trieb[i] == trieb: return i
@@ -198,19 +223,27 @@ func _neuer_knoten(trieb: int, kraft: float, eng: float) -> int:
 	var nr: int = t_nr[trieb]
 	var seite: bool = t_knoten[trieb] >= 0
 	k_trieb.append(trieb); k_nr.append(nr); k_vor.append(vor)
-	var l:= clampf(0.05 * eng * hoehe_sorte * (0.85 if seite else 1.0), 0.008, 0.2)
+	var ich:= k_trieb.size()
+	var l:= clampf(0.05 * eng * hoehe_sorte * gibberellin * (0.85 if seite else 1.0) * (1.0 + 0.22 * zufall(ich, 3)), 0.008, 0.2)
+	# In der Blüte wird jedes neue Stück kürzer: Die Knoten rücken zusammen, und aus einzelnen
+	# Blüten wird eine geschlossene Cola (Spitzer-Rimon u.a. 2019).
+	if bluete_an: l = maxf(l * lerpf(1.0, 0.26 / dichte, smoothstep(0.60, 0.15, stretch)), 0.007)
 	k_isoll.append(l); k_intern.append(l * 0.25)
 	k_alter.append(0.0); k_blatt.append(0.00002)
-	k_soll.append(blatt_soll(nr + (3 if seite else 0), kraft) * (0.7 if seite else 1.0) * (0.45 if bluete_an else 1.0))
+	k_soll.append(blatt_soll(nr + (3 if seite else 0), kraft) * (0.7 if seite else 1.0) * (0.45 if bluete_an else 1.0) * (1.0 + 0.20 * zufall(ich, 4)))
 	k_n.append(1.0); k_mangel.append(0.0); k_licht.append(0.0)
 	k_lichtm.append(k_lichtm[vor] if vor >= 0 else 0.0)
 	k_leben.append(1); k_schaden.append(0.0); k_zeichen.append(0)
 	k_knospe.append(0.0); k_reife.append(0.0); k_pollen.append(0); _sink.append(0.0)
 	k_ri.append(Vector3.UP); k_halt.append(0); k_decke.append(9.0)
+	k_eigen.append(_schief(ich))
 	k_ri[k_ri.size() - 1] = GrowHaltung.natuerlich(self, k_ri.size() - 1)
 	_alt = true
 	if gebogen: _unruhe = true
 	return k_leben.size() - 1
+
+# Der Stängel knickt an jedem Knoten ein wenig hin und her. Mit viel Lignin steht er gerader.
+func _schief(i: int) -> Vector2: return Vector2(zufall(i, 5), zufall(i, 6)) * 0.13 / lignin
 
 func knoten_zahl() -> int: return k_leben.size()
 func triebe_lebend() -> int:
@@ -257,6 +290,10 @@ func _gestalt() -> void:
 			if k_halt[i] != 0: o.y = minf(o.y, k_decke[i])
 			o.y = maxf(o.y, 0.012)
 			_frei_hoch[i] = (_frei_hoch[v] if v >= 0 and k_trieb[v] == t else 0.0) + k_intern[i] * GrowHaltung.soll(self, i, true).y
+		# An der Zeltwand geht es nicht weiter, der Trieb wächst an ihr entlang.
+		if wand.size.x > 0.0:
+			o.x = clampf(o.x, wand.position.x, wand.end.x)
+			o.z = clampf(o.z, wand.position.y, wand.end.y)
 		_orte[i] = o
 		if t_leben[t] == 1:
 			if o.y > hoehe: hoehe = o.y
@@ -311,11 +348,13 @@ func wirkstoff() -> float:
 # --- Nährstoffe in der Pflanze --------------------------------------------------
 # stand: 1 = satt. Neues Gewebe verdünnt, was drin ist. Erst wenn nichts nachkommt,
 # sinkt der Stand, und dann dauert es Tage bis man etwas sieht. So wie in echt.
-func stand(e: String) -> float: return clampf(float(vorrat.get(e, 0.0)) / maxf(float(GrowBoden.BEDARF[e]) * masse(), 0.0001), 0.0, 1.3)
-func bedarf(e: String) -> float: return maxf(0.0, float(GrowBoden.BEDARF[e]) * masse() * 1.08 - float(vorrat.get(e, 0.0)))
+# g: die Masse, wenn man sie gerade schon kennt. Sie zu wiegen heißt, jede Knospe zusammenzuzählen.
+func stand(e: String, g:= -1.0) -> float: return clampf(float(vorrat.get(e, 0.0)) / maxf(float(GrowBoden.BEDARF[e]) * (masse() if g < 0.0 else g), 0.0001), 0.0, 1.3)
+func bedarf(e: String, g:= -1.0) -> float: return maxf(0.0, float(GrowBoden.BEDARF[e]) * (masse() if g < 0.0 else g) * 1.08 - float(vorrat.get(e, 0.0)))
 func nahrung() -> float:
 	var f:= 1.0
-	for e in STOFFE: f = minf(f, clampf((stand(e) - 0.25) / (0.5 if e in ["n", "p", "k"] else 0.4), 0.0, 1.0))
+	var g:= masse()
+	for e in STOFFE: f = minf(f, clampf((stand(e, g) - 0.25) / (0.5 if e in ["n", "p", "k"] else 0.4), 0.0, 1.0))
 	return f
 
 # --- Der Rechenschritt ------------------------------------------------------------
@@ -343,7 +382,7 @@ func rechne(tage: float, u: Dictionary) -> void:
 	fk *= clampf(1.6 - reserve / maxf(gesamt * 0.22, 0.1), 0.25, 1.0)
 	var zucker:= _blaetter(tage, hell, oben, fk, _f_temp(temp)) * 86400.0 * 1e-6 * G_JE_MOL * BAU_WIRKUNG * lerpf(EICHUNG_FREI, minf(dicht(k_lichtm[_reihe[0]] if _reihe.size() > 0 else 0.0) * bestand_sorte, EICHUNG_FREI), clampf(m_blatt * _sla / flaeche / 2.6, 0.0, 1.0)) * tage
 	# 2. Atmung, Tag und Nacht.
-	var kosten:= tage * pow(2.0, (temp - 25.0) / 10.0) * (m_blatt * ERHALT_BLATT + _lebendig(m_stamm) * ERHALT_STAMM + _lebendig(m_wurzel) * ERHALT_WURZEL + kn * ERHALT_KNOSPE)
+	var kosten:= tage * atmung * pow(2.0, (temp - 25.0) / 10.0) * (m_blatt * ERHALT_BLATT + _lebendig(m_stamm) * ERHALT_STAMM + _lebendig(m_wurzel) * ERHALT_WURZEL + kn * ERHALT_KNOSPE)
 	schritt_bilanz = zucker - kosten
 	if zucker > 0.0:
 		chem_netto += zucker
@@ -407,7 +446,9 @@ func _blaetter(tage: float, hell: bool, oben: float, fk: float, ft: float) -> fl
 	var kr:= krone()
 	var summe:= 0.0
 	var mit:= clampf(tage / 3.0, 0.0, 1.0)
-	var rd0:= RD * clampf(ft + 0.2, 0.2, 1.0)
+	var rd0:= RD * atmung * clampf(ft + 0.2, 0.2, 1.0)
+	var al:= ALPHA * lerpf(1.0, chlorophyll, 0.35)
+	fk *= rubisco
 	for i in _reihe:
 		var alter: float = k_alter[i] + tage
 		k_alter[i] = alter
@@ -430,7 +471,7 @@ func _blaetter(tage: float, hell: bool, oben: float, fk: float, ft: float) -> fl
 		# Ein ausgewachsenes Blatt lässt nach. Der gemessene Abfall (Bauerle u.a. 2020)
 		# beginnt hier erst nach 14 Tagen Wachstum und hört bei 40 % auf.
 		if alter > 15.0: am *= maxf(1.0 - 0.2337 * log(alter - 14.0), 0.40)
-		if am > 0.02: summe += (am * (1.0 - exp( - ALPHA * l / am)) - rd) * b
+		if am > 0.02: summe += (am * (1.0 - exp( - al * l / am)) - rd) * b
 		else: summe -= rd * b
 	return summe
 
@@ -492,7 +533,10 @@ func _verbauen(g: float, tage: float, raum: float, weiblich: bool) -> void:
 	var a_k:= 0.0
 	if bluete_an:
 		if stretch > 0.25:
-			a_b = STRECK_LAUB; a_w = 0.10; a_k = 0.42
+			# Liegende Triebe schicken jetzt lauter neue Spitzen nach oben. Die brauchen erst einmal
+			# eigene Blätter: Der Teppich darunter steht bald im Schatten.
+			var l:= liegend()
+			a_b = lerpf(STRECK_LAUB, 0.46, l); a_w = 0.10; a_k = lerpf(0.30, 0.14, l)
 		elif reife_uhr < 0.55:
 			a_b = 0.09; a_w = 0.06; a_k = 0.76
 		else:
@@ -519,11 +563,14 @@ func _blatt_fuettern(g: float) -> void:
 	var n:= k_leben.size()
 	var w:= PackedFloat32Array()
 	w.resize(n)
+	var top:= maxf(k_lichtm[_reihe[0]] if _reihe.size() > 0 else 1.0, 1.0)
 	for i in n:
 		if k_leben[i] == 0 or k_alter[i] > 17.0: continue
 		var platz: float = k_soll[i] - k_blatt[i]
 		if platz <= 0.0: continue
-		w[i] = platz * (1.0 - k_alter[i] / 17.5) * t_kraft[k_trieb[i]]
+		# Was oben im Licht steht, zieht mehr Zucker als ein junges Blatt im Schatten. Ein kleines Blatt
+		# ist schneller satt: Sonst bekämen die großen am Haupttrieb alles, und die Zweige blieben kahl.
+		w[i] = platz / k_soll[i] * pow(k_soll[i], 0.55) * (1.0 - k_alter[i] / 17.5) * t_kraft[k_trieb[i]] * (0.12 + pow(clampf(k_lichtm[i] / top, 0.0, 1.0), 2.0))
 		summe += w[i]
 	var platz_g:= summe / _sla
 	var zu:= minf(g, platz_g)
@@ -534,19 +581,20 @@ func _blatt_fuettern(g: float) -> void:
 	zuwachs -= g - zu
 
 func _knoten_bilden(tage: float, temp: float, oben: float, satt: float, u: Dictionary) -> void:
-	if bluete_an and reife_uhr > 0.32: return
+	if bluete_an and reife_uhr > 0.42: return
 	var rel:= maxf(letzte_bilanz, tag_bilanz / maxf(_tag_uhr + tage, 0.2)) / maxf(masse(), 0.05)
-	var ok:= clampf(rel / 0.05, 0.0, 1.0) * clampf(satt * 1.4, 0.0, 1.0)
+	# Im Stretch kommen die Knoten auch bei großen Pflanzen im Zweitagestakt: Strecken kostet wenig Zucker.
+	var ok:= clampf(rel / (0.05 if not bluete_an else 0.022), 0.0, 1.0) * clampf(satt * 1.4, 0.0, 1.0)
 	# Gezählt werden Knoten mit Blatt: Fallen unten welche ab, darf oben Neues kommen.
 	# Sonst bliebe eine alte Mutterpflanze irgendwann einfach stehen.
 	# Liegende Triebe haben viel mehr Spitzen. Die strecken sich in der Blüte alle noch einmal.
 	var liegt:= liegend()
-	if ok <= 0.01 or _lebend >= int(float(u.get("max_knoten", 120)) * lerpf(1.0, 2.6 if bluete_an else (2.2 if netz_h > 0.0 else 1.5), liegt)) or k_leben.size() > 900: return
+	if ok <= 0.01 or _lebend >= int(float(u.get("max_knoten", 120)) * lerpf(1.35 if bluete_an else 1.0, 3.4 if bluete_an else (2.2 if netz_h > 0.0 else 1.5), liegt)) or k_leben.size() > 1100: return
 	var licht:= oben if oben > 0.0 else (k_lichtm[_reihe[0]] if _reihe.size() > 0 else 0.0)
-	var eng:= clampf(1.55 - clampf(licht / 700.0, 0.0, 1.0) * 0.75, 0.55, 1.9) * (1.0 + stretch * 0.55)
+	var eng:= clampf(1.55 - clampf(licht / 700.0, 0.0, 1.0) * 0.75, 0.55, 1.9) * (1.0 + stretch * 0.55 * gibberellin)
 	for t in t_leben.size():
 		if t_leben[t] == 0 or t_spitze[t] == 0 or t_nr[t] >= int((28.0 if t_knoten[t] < 0 else lerpf(28.0, 16.0, t_auf[t])) * (1.0 + minf(flaeche, 2.0) * 0.45) + (0.0 if bluete_an else maxf(0.0, k_alter[0] - 60.0) * 0.12)): continue
-		t_waerme[t] += maxf(temp - 6.0, 0.0) * tage * ok * clampf(t_kraft[t], 0.15, 1.2)
+		t_waerme[t] += maxf(temp - 6.0, 0.0) * tage * ok * clampf(t_kraft[t], 0.15, 1.2) * t_eigen[t]
 		if t_waerme[t] >= KNOTEN_WAERME:
 			t_waerme[t] -= KNOTEN_WAERME
 			_neuer_knoten(t, t_kraft[t], eng)
@@ -565,7 +613,7 @@ func _taeglich(tage: float, u: Dictionary) -> void:
 		var ob:= _oberster(t)
 		var l: float = clampf(k_lichtm[ob] / hell, 0.0, 1.0) if ob >= 0 else 0.5
 		var herr:= 1.0
-		if t_knoten[t] >= 0 and t_spitze[0] == 1: herr = 1.0 - 0.28 * _unter_haupt(t)
+		if t_knoten[t] >= 0 and t_spitze[0] == 1: herr = 1.0 - clampf(0.28 * auxin, 0.0, 0.6) * _unter_haupt(t)
 		# Solange die Spitze liegt oder hängt, streckt sie sich weniger (Wareing & Nasr 1961).
 		if gebogen and ob >= 0: herr *= 1.0 - 0.35 * clampf((0.35 - k_ri[ob].y) / 0.35, 0.0, 1.0)
 		t_kraft[t] = lerpf(t_kraft[t], (0.25 + 0.8 * sqrt(l)) * herr, clampf(tage * 0.4, 0.0, 1.0))
@@ -626,7 +674,7 @@ func _knospen_ordnen(hell: float, weiblich: bool) -> void:
 		if k_knospe[i] <= 0.0: k_knospe[i] = 0.0002
 
 func _seitentriebe(tage: float, u: Dictionary) -> void:
-	var platz: int = int(float(u.get("max_triebe", 14)) * lerpf(1.0, 3.0 if netz_h > 0.0 else 2.0, liegend())) - triebe_lebend()
+	var platz: int = int(float(u.get("max_triebe", 14)) * clampf(sqrt(cytokinin / auxin), 0.7, 1.4) * lerpf(1.0, 3.0 if netz_h > 0.0 else 2.0, liegend())) - triebe_lebend()
 	if k_leben.size() < 4 or platz <= 0 or reserve <= 0.0 or (bluete_an and stretch < 0.5): return
 	var belegt:= {}
 	for k in t_knoten: belegt[k] = true
@@ -639,9 +687,9 @@ func _seitentriebe(tage: float, u: Dictionary) -> void:
 		if gebogen:
 			var sp:= _oberster(t)
 			steht = GrowHaltung.ueberragt(self, n, sp, _frei_hoch[sp] - _frei_hoch[n])
-		var druck:= exp( - float(t_nr[t] - k_nr[n]) * 0.28) * (1.0 - 0.65 * t_winkel[t]) * steht if t_spitze[t] == 1 else 0.0
+		var druck:= exp( - float(t_nr[t] - k_nr[n]) * 0.28 / auxin) * (1.0 - 0.65 * t_winkel[t]) * steht if t_spitze[t] == 1 else 0.0
 		var licht:= clampf(k_lichtm[n] / 160.0, 0.0, 1.0)
-		if _rng.randf() > tage * 0.6 * licht * (1.0 - druck) * (1.0 if t_knoten[t] < 0 else lerpf(1.0, 0.25, steht)): continue
+		if _rng.randf() > tage * 0.6 * cytokinin * licht * (1.0 - druck) * (1.0 if t_knoten[t] < 0 else lerpf(1.0, 0.25, steht)): continue
 		# Seitentriebe stehen in der Achsel des Blattes, also in dessen Richtung.
 		var az:= t_azimut[t] + float(k_nr[n]) * (PI * 0.5 if paarweise(k_nr[n]) else 2.399) + (PI if _rng.randf() < 0.5 else 0.0)
 		var neu:= _neuer_trieb(n, az, 0.6 + 0.2 * minf(flaeche, 1.0))
@@ -662,7 +710,8 @@ func _zeichen_setzen(tage: float) -> void:
 	var n:= lebend.size()
 	_lebend = n
 	var fehlt:= []
-	for e in STOFFE: fehlt.append(1.0 - clampf(stand(e), 0.0, 1.0))
+	var g:= masse()
+	for e in STOFFE: fehlt.append(1.0 - clampf(stand(e, g), 0.0, 1.0))
 	# Zum Schluss der Blüte räumt sie die alten Blätter von selbst leer.
 	fehlt[0] = clampf(fehlt[0] + maxf(0.0, reife_uhr - 0.72) * 0.9, 0.0, 1.0)
 	for p in n:
@@ -836,8 +885,8 @@ func schaden(art: String, staerke: float, oben:= true) -> void:
 # --- Speichern ----------------------------------------------------------------------------
 const GANZ:= ["t_knoten", "t_nr", "k_trieb", "k_nr", "k_vor", "k_zeichen"]
 const BYTE:= ["t_leben", "t_spitze", "t_fest", "k_leben", "k_pollen", "k_halt"]
-const KOMMA:= ["t_auf", "t_kurs", "k_decke", "t_winkel", "t_azimut", "t_waerme", "t_kraft", "k_intern", "k_isoll", "k_alter", "k_blatt", "k_soll", "k_n", "k_mangel", "k_licht", "k_lichtm", "k_schaden", "k_knospe", "k_reife", "_sink"]
-const ZAHLEN:= ["laub_abgefallen", "_sla", "_tag_uhr", "_sink_summe", "m_wurzel", "m_stamm", "m_blatt", "reserve", "flaeche", "hoehe", "ausladung", "saat_vorrat", "bluete_an", "stretch", "reife_uhr", "laub_hoch", "letzte_bilanz", "tag_bilanz", "saat", "wuchs_sorte", "hoehe_sorte", "ertrag_sorte", "bestand_sorte", "rundum", "gebogen", "lst_dauer", "netz_h", "netz_masche", "netz_kante", "netz_guete", "netz_flechten", "_binde_uhr", "haltung_nr"]
+const KOMMA:= ["t_auf", "t_kurs", "k_decke", "t_winkel", "t_azimut", "t_waerme", "t_kraft", "k_intern", "k_isoll", "k_alter", "k_blatt", "k_soll", "k_n", "k_mangel", "k_licht", "k_lichtm", "k_schaden", "k_knospe", "k_reife", "_sink", "t_eigen"]
+const ZAHLEN:= ["laub_abgefallen", "_sla", "_tag_uhr", "_sink_summe", "m_wurzel", "m_stamm", "m_blatt", "reserve", "flaeche", "hoehe", "ausladung", "saat_vorrat", "bluete_an", "stretch", "reife_uhr", "laub_hoch", "letzte_bilanz", "tag_bilanz", "saat", "wuchs_sorte", "hoehe_sorte", "ertrag_sorte", "bestand_sorte", "rundum", "gebogen", "lst_dauer", "netz_h", "netz_masche", "netz_kante", "netz_guete", "netz_flechten", "_binde_uhr", "haltung_nr", "rubisco", "atmung", "chlorophyll", "auxin", "cytokinin", "gibberellin", "lignin", "anthocyan", "winkel", "blattbreite", "dichte"]
 
 func speichern() -> Dictionary:
 	var d:= {"vorrat": vorrat.duplicate(), "rng": str(_rng.state)}
@@ -860,6 +909,11 @@ static func aus(d: Dictionary) -> GrowAufbau:
 	a.t_fest.resize(nt)
 	a.k_mangel.resize(nk)
 	a._sink.resize(nk)
+	a.k_eigen = PackedVector2Array()
+	for i in nk: a.k_eigen.append(a._schief(i))
+	if a.t_eigen.size() != nt:
+		a.t_eigen.resize(nt)
+		a.t_eigen.fill(1.0)
 	if not d.has("k_lichtm"): a.k_lichtm = a.k_licht.duplicate()
 	if not d.has("k_isoll"): a.k_isoll = a.k_intern.duplicate()
 	if not d.has("k_vor"):

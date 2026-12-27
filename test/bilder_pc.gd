@@ -84,7 +84,7 @@ func _ready() -> void:
 	if will("formen"):
 		g.zeige("pflanze")
 		var p: ProgPflanze = g.seiten.pflanze
-		p._platz = 0.36; p._topf = 20.0; p._form = "netz"; p._netz_hoch = 22.0
+		p._zelt = {"art": "zelt", "b": 0.6, "t": 0.6, "h": 1.6}; p._topf = 20.0; p._form = "netz"; p._netz_hoch = 22.0
 		p.neue_pflanze("white_widow", {}, 4711); p.laufe(0)
 		p.zeige("steuern")
 		for h in 24 * 22: p.sim.stunde()
@@ -94,7 +94,7 @@ func _ready() -> void:
 		p._nur_holz = true; p._malen = 0.0; p.zeige("steuern"); await _bild("41_netz_holz")
 		for h in 24 * 45: p.sim.stunde()
 		p._nur_holz = false; p._malen = 0.0; p.zeige("steuern"); await _bild("42_netz_bluete")
-		p._form = "lst"; p._platz = 0.25; p._topf = 11.0
+		p._form = "lst"; p._zelt = {"art": "zelt", "b": 0.6, "t": 0.6, "h": 1.6}; p._topf = 11.0
 		p.neue_pflanze("white_widow", {}, 4711); p.laufe(0)
 		for h in 24 * 34: p.sim.stunde()
 		p.zeige("steuern"); await _bild("43_lst")
@@ -106,6 +106,34 @@ func _ready() -> void:
 		be._neuer()
 		while be.bericht == null or be.bericht.ende.is_empty(): await get_tree().process_frame
 		await _warte(6); await _bild("46_scrog_bericht")
+	if will("anbau"):
+		g.zeige("pflanze")
+		var p: ProgPflanze = g.seiten.pflanze
+		p._zelt = {"art": "zelt", "b": 1.2, "t": 1.2, "h": 2.0}; p._anzahl = 4; p._topf = 11.0
+		p.neue_pflanze("white_widow", {}, 4711); p.laufe(0)
+		for h in 24 * 44: p.sim.stunde()
+		for i in 4: p.sim.zeichne(false)
+		p.zeige("zustand"); await _bild("60_anbau")
+		p.waehle(2); p._zeig_an("nah"); await _bild("61_nah")
+		p.zeige("duft"); await _bild("61_erbgut")
+		p.zeige("zustand"); p._zeig_an("oben"); await _bild("62_oben")
+		g.zeige("chemie"); await _bild("62_chemie")
+		g.zeige("pflanze"); p._zeig_an("zelt"); p.zeige("steuern"); await _bild("63_steuern")
+		for i in 3:
+			g.rollen.zelt.scroll_vertical = 900 * (i + 1); await _bild("64_steuern%d" % i)
+		g.rollen.zelt.scroll_vertical = 0
+		p._zelt = {"art": "raum", "b": 3.0, "t": 2.0, "h": 2.4}; p._anzahl = 6; p._topf = 25.0
+		p.neue_pflanze("super_lemon_haze", {}, 99); p.laufe(0)
+		for h in 24 * 60: p.sim.stunde()
+		for i in 6: p.sim.zeichne(false)
+		p.zeige("zustand"); await _bild("65_raum")
+		p._zelt = {"art": "zelt", "b": 1.0, "t": 1.0, "h": 2.0}; p._anzahl = 3; p._topf = 11.0
+		p.neue_pflanze("white_widow", {}, 5); p.laufe(0)
+		while p.sim.reife() < 1.0: p.sim.stunde()
+		for i in 3: p.sim.zeichne(false)
+		p.zeige("zustand"); await _bild("66_reif")
+		p.sim.schneide(); p.lauf_fertig.emit(p.sim.spur); p.zeige("anteil"); await _bild("67_ernte")
+		g.zeige("auswertung"); await _bild("68_auswertung")
 	if will("auswertung"):
 		g.zeige("auswertung"); await _bild("24_auswertung_leer")
 		g.zeige("pflanze")

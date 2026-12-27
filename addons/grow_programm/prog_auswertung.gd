@@ -123,7 +123,7 @@ func _zeige() -> void:
 	_diagramm(rechts, "Terpene", "%", [["Terpene", ProgAussehen.K_BLATT, "terpene"]], ende, 2)
 	_diagramm(rechts, "Gesundheit und Befall", "%", [["Gesundheit", ProgAussehen.K_BLATT, "gesund"], ["Schädlinge", ProgAussehen.K_STIEL, "plage"], ["Schimmel", ProgAussehen.K_WURZEL, "schimmel"]], ende, 0)
 	_mehr(links if breit else rechts)
-	rechts.add_child(text("Alles aus dem Rechenmodell, kein echter Grow. Grüne Flächen zeigen den guten Bereich. Angegeben ist immer eine Pflanze.", LEISE))
+	rechts.add_child(text("Alles aus dem Rechenmodell, kein echter Grow. Grüne Flächen zeigen den guten Bereich. %s" % ("Angegeben ist immer eine Pflanze." if _a.zahl == 1 else "Die Kurven zeigen den Durchschnitt von %d Pflanzen." % _a.zahl), LEISE))
 	_stelle(-1.0)
 
 func _waehle(ziel: Node, l: Array, jetzt, tu: Callable) -> void:
@@ -148,10 +148,14 @@ func _ergebnis(ziel: Node) -> void:
 	var hole := func(s: GrowSpur) -> Array:
 		var gr := s.gramm()
 		var kwh := s.strom()
-		return [["Ertrag, trocken" if fertig else "Blüte bisher", "%s g" % GrowStil.komma(gr, 0 if gr >= 10.0 else 1)], ["Tage", str(int(s.ende.get("tag", s.tage() - 1)))],
+		var n: int = s.zahl
+		var alle := s.gesamt() if not s.ende.is_empty() else gr * n
+		# Bei mehreren Pflanzen gilt alles fürs ganze Zelt, dazu der Ertrag je Pflanze.
+		var viele: bool = _a.zahl > 1 or (_b != null and _b.zahl > 1)
+		return [[("Ertrag zusammen" if viele else "Ertrag, trocken") if fertig else "Blüte bisher", "%s g" % GrowStil.komma(alle, 0 if alle >= 10.0 else 1)], ["Je Pflanze", "%s g" % GrowStil.komma(gr, 0 if gr >= 10.0 else 1)] if viele else ["Tage", str(int(s.ende.get("tag", s.tage() - 1)))],
 			["Ertrag je m²", "%d g" % roundi(gr / maxf(s.flaeche, 0.01))], ["THC", "%s %%" % GrowStil.komma(s.letzter("thc"))],
-			["Licht insgesamt", "%s mol" % GrowStil.tausend(s.summe("dli") * s.flaeche)], ["Lampenstrom", "%d kWh" % roundi(kwh)],
-			["Ertrag je kWh", "%s g" % GrowStil.komma(gr / maxf(kwh, 0.01), 2)], ["Gießwasser", "%d Liter" % roundi(s.letzter("liter")) if s.letzter("liter") > 0.0 else "aus dem Tank"]]
+			["Licht insgesamt", "%s mol" % GrowStil.tausend(s.summe("dli") * s.flaeche * n)], ["Lampenstrom", "%d kWh" % roundi(kwh * n)],
+			["Ertrag je kWh", "%s g" % GrowStil.komma(gr / maxf(kwh, 0.01), 2)], ["Gießwasser", "%d Liter" % roundi(s.letzter("liter") * n) if s.letzter("liter") > 0.0 else "aus dem Tank"]]
 	var a: Array = hole.call(_a)
 	var b: Array = hole.call(_b) if _b else []
 	for i in a.size():
@@ -161,7 +165,7 @@ func _ergebnis(ziel: Node) -> void:
 		v.add_child(stil.text(a[i][0], LEISE, ProgAussehen.KLEIN))
 		v.add_child(stil.text(a[i][1], PAPIER, ProgAussehen.ERGEBNIS))
 		if _b: v.add_child(stil.text("Vergleich: %s" % b[i][1], LEISE, ProgAussehen.KLEIN))
-	k.add_child(text("Strom gerechnet mit einer guten LED (%s µmol je Joule) nur für den Platz dieser Pflanze." % GrowStil.komma(GrowSpur.LED), LEISE))
+	k.add_child(text("Strom gerechnet mit einer guten LED (%s µmol je Joule) %s." % [GrowStil.komma(GrowSpur.LED), "für die Lampe über dem ganzen Zelt" if not _a.zelt.is_empty() else "nur für den Platz dieser Pflanze"], LEISE))
 
 func _worte(ziel: Node) -> void:
 	var farbe := {"leise": LEISE, "gut": GRUEN, "warnung": GELB, "fehler": ROT, "": PAPIER}
