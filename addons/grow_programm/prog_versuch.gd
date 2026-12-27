@@ -18,14 +18,15 @@ var a := 500.0
 var b := 900.0
 var zahl := 4
 var _k: VBoxContainer
-var _erg: VBoxContainer
+var _erg: Container
 var _laeuft := false
 var _knopf: Button
 
 func baue() -> void:
 	add_child(kopf("Versuch"))
 	add_child(text("Vergleiche zwei Bedingungen. Beide Gruppen bekommen dieselben Samen.", LEISE))
-	var f := kasten(self, "Was willst du wissen?")
+	var t := zwei(self, 0.46)
+	var f := kasten(t[0], "Was willst du wissen?")
 	var w := []
 	for id in FRAGEN: w.append([id, FRAGEN[id][0]])
 	auswahl(f, w, was, func(x):
@@ -33,13 +34,16 @@ func baue() -> void:
 		a = FRAGEN[x][4]
 		b = FRAGEN[x][5]
 		_regler(), 2)
-	_k = kasten(self, "Die beiden Gruppen")
+	_k = kasten(t[0], "Die beiden Gruppen")
 	_regler()
-	var z := kasten(self, "Pflanzen je Gruppe")
+	var z := kasten(t[0], "Pflanzen je Gruppe")
 	auswahl(z, [[4, "4"], [8, "8"], [16, "16"]], zahl, func(x): zahl = x)
-	_knopf = knopf(self, "Versuch starten", _los, "handeln")
-	_erg = stil.stapel(12)
-	add_child(_erg)
+	_knopf = knopf(z, "Versuch starten", _los, "handeln")
+	_erg = t[1]
+	_hinweis()
+
+# Am PC steht das Ergebnis rechts. Vor dem ersten Versuch sagt der Platz, was dort kommt.
+func _hinweis() -> void: if breit: kasten(_erg, "Ergebnis").add_child(text("Hier stehen nach dem Versuch Ertrag, Blütenanteil, THC, Terpene und Blatt beider Gruppen, mit Streuung.", LEISE))
 
 func _regler() -> void:
 	leer(_k)

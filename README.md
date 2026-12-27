@@ -17,6 +17,10 @@ F5 startet `programm.tscn`. Sechs Seiten, alles auf dem Gerät, ohne KI, ohne In
 | Zelt | Eine Pflanze wachsen lassen, eingreifen, Blatt und Blüte, Duft, Schädlinge, Verlauf |
 | Labor | Grow-Berichte simulieren, echte Grows von Freunden eintragen und nachbauen, zwei Gruppen gegeneinander testen, Sorten kreuzen und auslesen |
 
+Am PC stehen alle Seiten in einer Leiste links, der Inhalt in bis zu drei Spalten. Esc geht zurück,
+Strg+F springt in die Suche, F11 macht das Bild voll. Am Handy bleibt es eine Spalte mit Leiste unten.
+Das Aussehen steht in einer Datei, Anleitung: [UI.md](addons/grow_programm/UI.md)
+
 Die Webseite dazu liegt in `web/index.html` (Fotos, Sicherung, geteilter Motor).
 
 ## Einbauen
@@ -39,7 +43,7 @@ Recherche mit Quellen: [PFLANZE.md](addons/grow_framework/PFLANZE.md)
 | `filme/zelt.tscn` | Wo kommt das Licht im Zelt an? | 21 s |
 | `filme/hasch.tscn` | Wie Hasch entsteht | 21 s |
 | `filme/ernte.tscn` | Wann ist sie reif? | 22 s |
-| `filme/bericht.tscn` | Eine Figur baut an, macht Fehler und erntet. Jede Nummer ist ein anderer Film | 20 bis 30 s |
+| `filme/bericht.tscn` | Balduin Knaster baut an, macht Fehler und erntet. Jede Nummer ist ein anderer Film | 20 bis 30 s |
 
 1. Szene öffnen und im Inspektor Werte ändern. Bei Licht und Dünger stehen sie in `vorlagen/`.
 2. Oben rechts die Filmklappe (Movie Maker) einschalten und F6 drücken.

@@ -2,55 +2,43 @@ class_name ProgBlick
 extends VBoxContainer
 # Grundlage für jede Seite im Programm: Farben, Knöpfe, Regler, Kästen, Kurven.
 
-const GRUND := Color("121612")
-const FELD := Color("1f2820")
-const FELD2 := Color("334034")
-const PAPIER := Color("f1eee2")
-const LEISE := Color("a3aa9f")
-const GELB := Color("ffc14d")
-const BLAU := Color("8cc7d9")
-const ROT := Color("ff7d5c")
-const GRUEN := Color("8fcf6d")
-const STUFE := [Color("8fcf6d"), Color("f1eee2"), Color("ffc14d"), Color("ff7d5c")]
+# Farben und Maße stehen in ProgAussehen, hier nur kurze Namen dafür.
+const GRUND := ProgAussehen.GRUND
+const FELD := ProgAussehen.FELD
+const FELD2 := ProgAussehen.FELD2
+const PAPIER := ProgAussehen.PAPIER
+const LEISE := ProgAussehen.LEISE
+const GELB := ProgAussehen.GELB
+const BLAU := ProgAussehen.BLAU
+const ROT := ProgAussehen.ROT
+const GRUEN := ProgAussehen.GRUEN
+const STUFE := [GRUEN, PAPIER, GELB, ROT]
+
+# Querformat, also PC oder Tablet. Setzt programm.gd.
+static var breit := false
 
 var stil: GrowStil
 # Was regelmäßig neu gefüllt wird: Callables ohne Parameter.
 var _frisch: Array[Callable] = []
 
-static func mache_stil() -> GrowStil:
-	var s := GrowStil.new()
-	s.brett = GRUND
-	s.tief = Color("0b0e0b")
-	s.feld = FELD2
-	s.karte = FELD
-	s.karte_feld = FELD2
-	s.hell = PAPIER
-	s.dunkel = GRUND
-	s.handeln = GELB
-	s.handeln_schrift = GRUND
-	s.gewaehlt = GELB
-	s.gut = GRUEN
-	s.groesse = 24
-	var f: FontFile = load("res://schrift/jersey-15.ttf")
-	# Der Pixelschrift fehlen µ und ², die kommen aus der eingebauten Schrift.
-	if f.fallbacks.is_empty(): f.fallbacks = [ThemeDB.fallback_font]
-	s.textschrift = f
-	return s
+static func mache_stil() -> GrowStil: return ProgAussehen.stil()
 
 func _init() -> void:
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
-	add_theme_constant_override("separation", 12)
+	add_theme_constant_override("separation", ProgAussehen.LUFT)
 	stil = GrowStil.an()
 
 func baue() -> void: pass
 func auf() -> void: pass        # wird gezeigt
 func zu() -> void: pass         # wird verlassen
+func umbau() -> void: pass      # Wechsel zwischen Hochformat und Querformat
+func zurueck() -> bool: return false      # Esc am PC. true, wenn es etwas zu schließen gab
 func frische() -> void: for c in _frisch: if c.is_valid(): c.call()
 
 # --- Bausteine ---------------------------------------------------------------------
 func text(t: String, f := PAPIER, gr := 0) -> Label: return stil.text(t, f, gr)
-func kopf(t: String, f := PAPIER) -> Label: return stil.text(t, f, 34)
+func kopf(t: String, f := PAPIER) -> Label: return stil.text(t, f, ProgAussehen.TITEL)
 
 func leer(n: Node) -> void:
 	for k in n.get_children():
@@ -65,18 +53,58 @@ func neu_von_oben(n: Node) -> void:
 	while r and not r is ScrollContainer: r = r.get_parent()
 	if r: r.scroll_vertical = 0
 
+# Maße, die am PC kleiner sind als am Handy. Beim Wechsel stellt sie programm.gd um.
+static func _hoehe(c: Control, h: Array) -> void:
+	c.set_meta("hoehen", h)
+	c.add_to_group("prog_hoehe")
+	c.custom_minimum_size.y = h[1 if breit else 0]
+
+# Der Platz für den Inhalt einer Seite. Kästen darin verteilen sich von selbst auf Spalten.
+func seite(ziel: Node = null, hoechstens := 3, mindest := ProgAussehen.SPALTE_MIN) -> ProgSpalten:
+	var s := ProgSpalten.new()
+	s.hoechstens = hoechstens
+	s.mindest = mindest
+	(ziel if ziel else self).add_child(s)
+	return s
+
+# Zwei Bereiche: am PC nebeneinander, am Handy untereinander. Gibt beide zurück.
+# rechts = true: Der erste steht am Handy oben, am PC aber rechts (für Ergebnisse).
+func zwei(ziel: Node, anteil := 0.5, rechts := false, spalten := [1, 1]) -> Array:
+	var t := BoxContainer.new()
+	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	t.add_theme_constant_override("separation", ProgAussehen.LUFT * 2 if breit else ProgAussehen.LUFT)
+	t.set_meta("rechts", rechts)
+	ziel.add_child(t)
+	var l := []
+	for i in 2:
+		var s := seite(t, spalten[i], 320 if spalten[i] > 1 else ProgAussehen.SPALTE_MIN)
+		s.breite_max = 900.0
+		s.size_flags_stretch_ratio = anteil if i == 0 else 1.0 - anteil
+		s.set_meta("erster", i == 0)
+		l.append(s)
+	t.add_to_group("prog_teiler")
+	stelle_teiler(t)
+	return l
+
+static func stelle_teiler(t: BoxContainer) -> void:
+	t.vertical = not breit
+	if not t.get_meta("rechts", false): return
+	for k in t.get_children(): if k.get_meta("erster", false): t.move_child(k, 1 if breit else 0)
+
 func kasten(ziel: Node, titel := "", f := FELD) -> VBoxContainer:
 	var p := PanelContainer.new()
 	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	p.add_theme_stylebox_override("panel", stil.kasten(f, 16, 14))
+	p.add_theme_stylebox_override("panel", ProgAussehen.kasten(f))
 	ziel.add_child(p)
 	var v := stil.stapel(10)
 	p.add_child(v)
-	if titel != "": v.add_child(stil.text(titel, PAPIER, 28))
+	if titel != "": v.add_child(stil.text(titel, PAPIER, ProgAussehen.KASTENTITEL))
 	return v
 
 func knopf(ziel: Node, t: String, tu: Callable, art := "still") -> Button:
-	var b := stil.knopf(t, tu, art, 58)
+	var b := stil.knopf(t, tu, art, 0)
+	_hoehe(b, ProgAussehen.H_KNOPF)
+	for z in ["normal", "hover", "pressed"]: b.add_theme_stylebox_override(z, ProgAussehen.knopf(art in ["handeln", "gewaehlt"], z))
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.autowrap_mode = TextServer.AUTOWRAP_WORD
 	# Beim Bauen im Verborgenen ist er noch schmal und merkt sich eine viel zu große Höhe.
@@ -109,9 +137,8 @@ func auswahl(ziel: Node, wahl: Array, jetzt, tu: Callable, spalten := 3) -> Grid
 	return g
 
 func _faerbe(b: Button, an: bool, quer := 8) -> void:
-	var f := GELB if an else FELD2
-	for z in ["normal", "hover", "pressed"]: b.add_theme_stylebox_override(z, stil.kasten(f if z == "normal" else f.lightened(0.08), quer, 6))
-	for z in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color"]: b.add_theme_color_override(z, GRUND if an else PAPIER)
+	for z in ["normal", "hover", "pressed"]: b.add_theme_stylebox_override(z, ProgAussehen.knopf(an, z, quer))
+	for z in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color"]: b.add_theme_color_override(z, ProgAussehen.knopf_schrift(an))
 
 # Regler mit Namen links und Wert rechts. zeig macht aus der Zahl einen Text.
 func regler(ziel: Node, name_: String, von: float, bis: float, schritt: float, wert: float, zeig: Callable, tu: Callable) -> HSlider:
@@ -127,40 +154,28 @@ func regler(ziel: Node, name_: String, von: float, bis: float, schritt: float, w
 	s.max_value = bis
 	s.step = schritt
 	s.value = wert
-	s.custom_minimum_size.y = 46
+	_hoehe(s, ProgAussehen.H_REGLER)
 	s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	s.focus_mode = Control.FOCUS_NONE
-	var spur := StyleBoxFlat.new()
-	spur.bg_color = FELD2
-	spur.content_margin_top = 6
-	spur.content_margin_bottom = 6
-	var voll := spur.duplicate()
-	voll.bg_color = GELB
-	s.add_theme_stylebox_override("slider", spur)
-	s.add_theme_stylebox_override("grabber_area", voll)
-	s.add_theme_stylebox_override("grabber_area_highlight", voll)
-	s.add_theme_icon_override("grabber", _griff())
-	s.add_theme_icon_override("grabber_highlight", _griff())
+	s.add_theme_stylebox_override("slider", ProgAussehen.spur(false))
+	for z in ["grabber_area", "grabber_area_highlight"]: s.add_theme_stylebox_override(z, ProgAussehen.spur(true))
+	for z in ["grabber", "grabber_highlight"]: s.add_theme_icon_override(z, ProgAussehen.griff())
 	v.add_child(s)
 	s.value_changed.connect(func(x):
 		w.text = zeig.call(x)
 		tu.call(x))
 	return s
 
-static var _griffbild: ImageTexture
-static func _griff() -> ImageTexture:
-	if _griffbild == null:
-		var i := Image.create(26, 38, false, Image.FORMAT_RGBA8)
-		i.fill(PAPIER)
-		_griffbild = ImageTexture.create_from_image(i)
-	return _griffbild
-
 # Name links, Wert rechts. hole gibt den Text oder [Text, Farbe].
 func zeile(ziel: Node, name_: String, hole: Callable) -> void:
 	var h := stil.reihe(8)
 	ziel.add_child(h)
-	h.add_child(text(name_, LEISE))
+	var links := text(name_, LEISE)
+	links.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	h.add_child(links)
 	var w := stil.text("", PAPIER, 0, false, false)
+	w.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	w.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	h.add_child(w)
 	var tu := func():
 		if not is_instance_valid(w): return
@@ -176,13 +191,13 @@ func eingabe(ziel: Node, hinweis: String, wert := "", tu := Callable()) -> LineE
 	f.placeholder_text = hinweis
 	f.text = wert
 	f.max_length = 400
-	f.custom_minimum_size.y = 62
+	_hoehe(f, ProgAussehen.H_FELD)
 	f.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	f.add_theme_font_override("font", stil.textschrift)
-	f.add_theme_font_size_override("font_size", 26)
+	f.add_theme_font_size_override("font_size", ProgAussehen.TEXT)
 	f.add_theme_color_override("font_color", PAPIER)
 	f.add_theme_color_override("font_placeholder_color", LEISE)
-	for z in ["normal", "focus"]: f.add_theme_stylebox_override(z, stil.kasten(FELD2, 16, 8))
+	for z in ["normal", "focus"]: f.add_theme_stylebox_override(z, ProgAussehen.eingabe())
 	if tu.is_valid():
 		# Die Tastatur auf dem Handy im Browser löst text_changed nicht aus. Deshalb selbst nachsehen.
 		var alt := [f.text]
@@ -223,14 +238,14 @@ func kurve(ziel: Node, hole: Callable, einheit: String, hoch := 220) -> Control:
 		for i in 3:
 			var y := r.end.y - r.size.y * i / 2.0
 			k.draw_rect(Rect2(r.position.x, y, r.size.x, 2), FELD2)
-			k.draw_string(f, Vector2(0, y + 8), GrowStil.komma(y1 * i / 2.0, 0 if y1 >= 10.0 else 1), HORIZONTAL_ALIGNMENT_RIGHT, 54, 20, LEISE)
-		k.draw_string(f, Vector2(r.position.x, r.position.y + 20), " " + einheit, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, LEISE)
-		k.draw_string(f, Vector2(r.position.x, k.size.y - 8), "Tag 0", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, LEISE)
-		k.draw_string(f, Vector2(r.position.x, k.size.y - 8), "Tag %d" % roundi(x1), HORIZONTAL_ALIGNMENT_RIGHT, r.size.x, 20, LEISE)
+			k.draw_string(f, Vector2(0, y + 8), GrowStil.komma(y1 * i / 2.0, 0 if y1 >= 10.0 else 1), HORIZONTAL_ALIGNMENT_RIGHT, 54, ProgAussehen.KLEIN, LEISE)
+		k.draw_string(f, Vector2(r.position.x, r.position.y + 20), " " + einheit, HORIZONTAL_ALIGNMENT_LEFT, -1, ProgAussehen.KLEIN, LEISE)
+		k.draw_string(f, Vector2(r.position.x, k.size.y - 8), "Tag 0", HORIZONTAL_ALIGNMENT_LEFT, -1, ProgAussehen.KLEIN, LEISE)
+		k.draw_string(f, Vector2(r.position.x, k.size.y - 8), "Tag %d" % roundi(x1), HORIZONTAL_ALIGNMENT_RIGHT, r.size.x, ProgAussehen.KLEIN, LEISE)
 		for q in l:
 			var pk := PackedVector2Array()
 			for p in q[2]: pk.append(Vector2(r.position.x + r.size.x * p.x / x1, r.end.y - r.size.y * p.y / y1))
-			if pk.size() > 1: k.draw_polyline(pk, q[1], 4.0)
+			if pk.size() > 1: k.draw_polyline(pk, q[1], ProgAussehen.LINIE)
 			elif pk.size() == 1: k.draw_rect(Rect2(pk[0] - Vector2(3, 3), Vector2(6, 6)), q[1]))
 	_frisch.append(func(): if is_instance_valid(k): k.queue_redraw())
 	return k

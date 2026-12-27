@@ -8,7 +8,7 @@ var d := GrowDiagnose.new()
 var buch: GrowTagebuch
 var pflanze := {}          # aus dem Tagebuch, wenn die Frage von dort kommt
 var _vorab := 0            # Antworten, die schon aus dem Tagebuch bekannt sind
-var _k: VBoxContainer
+var _k: Container
 const ERST := {"Blätter": ["gelb_unten", "gelb_oben", "adern_gruen", "rand_braun", "rostpunkte", "dunkelgruen", "kralle", "rand_hoch", "spitze_bleich"],
 	"Sie hängt oder wächst nicht": ["haengt_leicht", "haengt_schwer", "eine_seite", "kuemmert", "lang_duenn"],
 	"Tiere, Beläge, Blüte": ["punkte_hell", "gespinst", "silbrig", "klebrig", "tiere_blatt", "fliegen_schwarz", "fliegen_weiss", "staub_weiss", "polster_grau", "bananen"]}
@@ -18,9 +18,14 @@ const KURZ := {"gelb_unten": "Unten gelb", "gelb_oben": "Oben hellgelb", "adern_
 
 func baue() -> void:
 	add_child(kopf("Was hat meine Pflanze?"))
-	_k = stil.stapel(12)
-	add_child(_k)
+	_k = seite()
 	_start()
+
+func umbau() -> void: _start()
+func zurueck() -> bool:
+	if d.gefragt() <= _vorab: return false
+	_start()
+	return true
 
 # Diagnose für eine bestimmte Pflanze. Was im Tagebuch steht, muss niemand noch einmal beantworten.
 func fuer(p: Dictionary) -> void:
@@ -50,17 +55,26 @@ func _start() -> void:
 	var vor := aus_tagebuch(pflanze)
 	for z in vor: d.antworte(z, vor[z])
 	_vorab = vor.size()
+	# Am PC stehen die Zeichen links und die Pflanze rechts, am Handy die Pflanze oben.
+	var t := zwei(_k, 0.32, true, [1, 2])
+	if pflanze.is_empty() and breit:
+		var v := kasten(t[0], "Um welche Pflanze geht es?")
+		var l: Array = buch.lebende() if buch else []
+		v.add_child(text("Dann beantwortet das Tagebuch schon ein paar Fragen." if not l.is_empty() else "Leg deine Pflanze im Tagebuch an, dann muss das Programm weniger fragen.", LEISE))
+		for p in l:
+			var q: Dictionary = p
+			knopf(v, p.name, func(): fuer(q))
 	if not pflanze.is_empty():
-		var v := kasten(_k, "Es geht um: %s" % pflanze.name)
+		var v := kasten(t[0], "Es geht um: %s" % pflanze.name)
 		var weiss := []
 		if vor.get("spaete_bluete", false): weiss.append("sie ist spät in der Blüte")
 		if vor.has("kein_duenger"): weiss.append("lange nicht gedüngt" if vor.kein_duenger else "vor Kurzem gedüngt")
 		if vor.has("viel_duenger"): weiss.append("zuletzt viel gedüngt")
 		v.add_child(text("Aus dem Tagebuch bekannt: %s." % ", ".join(weiss) if not weiss.is_empty() else "Tag %d, %s." % [GrowTagebuch.alter(pflanze) + 1, GrowTagebuch.phase(pflanze)], LEISE))
 		knopf(v, "Andere oder keine Pflanze", func(): fuer({}))
-	_k.add_child(text("Tipp an, was dir zuerst aufgefallen ist. Danach fragt das Programm gezielt nach.", LEISE))
+	t[1].add_child(text("Was ist dir zuerst aufgefallen? Danach fragt das Programm gezielt nach.", LEISE))
 	for g in ERST:
-		var b := kasten(_k, g)
+		var b := kasten(t[1], g)
 		var r := reihen(b, 2)
 		for z in ERST[g]:
 			var id: String = z
@@ -70,37 +84,38 @@ func _start() -> void:
 
 func _weiter() -> void:
 	neu_von_oben(_k)
+	var t := zwei(_k, 0.58)
 	var f := "" if d.sicher() or d.gefragt() >= 14 + _vorab else d.naechste_frage()
 	if f != "":
-		var b := kasten(_k, "", FELD)
-		b.add_child(stil.text(GrowDiagnose.ZEICHEN[f], GELB, 32))
+		var b := kasten(t[0], "", FELD)
+		b.add_child(stil.text(GrowDiagnose.ZEICHEN[f], GELB, ProgAussehen.ERGEBNIS))
 		var r := reihen(b, 3)
 		knopf(r, "Ja", func(): _antwort(f, true), "handeln")
 		knopf(r, "Nein", func(): _antwort(f, false), "handeln")
 		knopf(r, "Weiß nicht", func(): _antwort(f, null))
 	else:
 		var u: String = d.ergebnis()[0][0]
-		var b := kasten(_k, "Wahrscheinlich: %s" % GrowDiagnose.URSACHEN[u].name)
+		var b := kasten(t[0], "Wahrscheinlich: %s" % GrowDiagnose.URSACHEN[u].name)
 		b.add_child(text(GrowDiagnose.URSACHEN[u].tu))
 		var w := d.warum(u)
 		if not w.dafuer.is_empty(): b.add_child(text("Dafür spricht: %s." % ", ".join(w.dafuer.map(_wort)), LEISE))
 		if not w.dagegen.is_empty(): b.add_child(text("Passt nicht dazu: %s." % ", ".join(w.dagegen.map(_wort)), LEISE))
 		knopf(b, "Plan starten", func(): plan(u), "handeln")
 		if d.ergebnis()[0][1] < 0.6: b.add_child(text("Das ist nicht eindeutig. Schau dir auch die anderen Möglichkeiten an.", GELB))
-	var e := kasten(_k, "So sieht es gerade aus")
+	var e := kasten(t[1], "So sieht es gerade aus")
 	for x in d.ergebnis().slice(0, 4):
 		var h := stil.reihe(8)
 		e.add_child(h)
 		h.add_child(text(GrowDiagnose.URSACHEN[x[0]].name))
 		h.add_child(stil.text("%d %%" % roundi(x[1] * 100.0), PAPIER, 0, false, false))
 		balken(e, x[1], GELB if x == d.ergebnis()[0] else BLAU)
-	var r2 := reihen(_k, 2)
+	var r2 := reihen(t[0], 2)
 	knopf(r2, "Zurück", func():
 		d.zurueck()
 		if d.gefragt() <= _vorab: _start()
 		else: _weiter())
 	knopf(r2, "Von vorn", _start)
-	_k.add_child(text("Gerechnet wird mit festen, geschätzten Häufigkeiten, nicht mit KI. Bei Verdacht auf Schimmel nichts davon verwenden.", LEISE))
+	t[1].add_child(text("Gerechnet wird mit festen, geschätzten Häufigkeiten, nicht mit KI. Bei Verdacht auf Schimmel nichts davon verwenden.", LEISE))
 
 # --- Vom Befund zum Plan ----------------------------------------------------------------------
 var _seit := 7

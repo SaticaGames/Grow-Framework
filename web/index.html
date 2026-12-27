@@ -109,7 +109,7 @@ window.growTextDaten = '';
 }
 const wort = document.getElementById('wort'), balken = document.querySelector('#bahn i'), laden = document.getElementById('laden');
 const fehler = e => { laden.style.display = 'flex'; wort.textContent = 'Es startet nicht: ' + (e && e.message || e); };
-const engine = new Engine({ args: [], canvasResizePolicy: 2, executable: 'index', experimentalVK: true, fileSizes: { 'index.pck': 1197040, 'index.wasm': 35376909 }, focusCanvas: true, gdextensionLibs: [], unloadAfterInit: false });
+const engine = new Engine({ args: [], canvasResizePolicy: 2, executable: 'index', experimentalVK: true, fileSizes: { 'index.pck': 1198928, 'index.wasm': 35376909 }, focusCanvas: true, gdextensionLibs: [], unloadAfterInit: false });
 engine.startGame({ onProgress: (a, b) => { if (b > 0) { balken.style.width = Math.min(100, a / b * 100) + '%'; if (a >= b) wort.textContent = 'Startet gleich'; } } })
   .then(() => { laden.style.display = 'none'; }, fehler);
 }

@@ -7,19 +7,30 @@ const SEITEN := [["tagebuch", "Tagebuch"], ["hilfe", "Hilfe"], ["wissen", "Wisse
 # Seiten, die sich einen Platz in der Leiste teilen.
 const MAPPEN := {"hilfe": [["diagnose", "Was hat sie?"], ["reife", "Wie lange noch?"], ["rat", "Soll ich?"]], "wissen": [["nachschlag", "Nachschlagen"], ["harzbuch", "Harzbuch"]], "labor": [["bericht", "Berichte"], ["versuch", "Versuch"], ["zucht", "Zucht"]]}
 const DATEI := "user://programm.json"
+# So stehen die Seiten am PC in der Seitenleiste. Am Handy gelten SEITEN und MAPPEN.
+const GRUPPEN := [["Meine Pflanzen", [["tagebuch", "Übersicht"]]], ["Hilfe", [["diagnose", "Was hat sie?"], ["reife", "Wie lange noch?"], ["rat", "Soll ich ...?"]]],
+	["Nachschlagen", [["nachschlag", "Wissen"], ["harzbuch", "Harzbuch"], ["rechner", "Rechner"]]], ["Ausprobieren", [["pflanze", "Zelt"], ["bericht", "Grow-Berichte"], ["versuch", "Versuch"], ["zucht", "Zucht"]]]]
 var seiten := {}
 var rollen := {}
-var knoepfe := {}
+var knoepfe := {}          # Leiste am Handy
+var eintraege := {}        # Seitenleiste am PC
 var jetzt := ""
 var _haupt: BoxContainer
 var _platz: MarginContainer
+var _unten: PanelContainer
+var _links: PanelContainer
+var _pflanzen: VBoxContainer       # die eigenen Pflanzen in der Seitenleiste
+var _raender := []
+var _mappen_reihen := []
 
 func _ready() -> void:
 	randomize()
 	GrowStil.setze(ProgBlick.mache_stil())
+	_fenster()
 	var w := get_window()
 	w.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
 	w.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
+	ProgBlick.breit = _passt_pc()
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	var grund := ColorRect.new()
 	grund.color = ProgBlick.GRUND
@@ -29,27 +40,28 @@ func _ready() -> void:
 	_haupt.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_haupt.add_theme_constant_override("separation", 0)
 	add_child(_haupt)
+	_seitenleiste()
 	_platz = MarginContainer.new()
 	_platz.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_platz.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_haupt.add_child(_platz)
-	var leiste := PanelContainer.new()
-	leiste.add_theme_stylebox_override("panel", GrowStil.an().kasten(Color("0b0e0b"), 8, 8))
-	_haupt.add_child(leiste)
+	_unten = PanelContainer.new()
+	_unten.add_theme_stylebox_override("panel", ProgAussehen.leiste())
+	_haupt.add_child(_unten)
 	_gitter = GridContainer.new()
+	_gitter.columns = SEITEN.size()
 	_gitter.add_theme_constant_override("h_separation", 4)
-	_gitter.add_theme_constant_override("v_separation", 6)
-	leiste.add_child(_gitter)
+	_unten.add_child(_gitter)
 	var neu := {"tagebuch": ProgTagebuch, "reife": ProgReife, "rat": ProgRat, "pflanze": ProgPflanze, "diagnose": ProgDiagnose, "nachschlag": ProgWissen, "harzbuch": ProgHarz, "bericht": ProgBericht, "rechner": ProgRechner, "versuch": ProgVersuch, "zucht": ProgZucht}
 	for x in SEITEN:
 		var id: String = x[0]
 		var b := GrowStil.an().knopf(x[1], func(): zeige(id), "still", 60)
-		b.add_theme_font_size_override("font_size", 20)
+		b.add_theme_font_size_override("font_size", ProgAussehen.KLEIN)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_gitter.add_child(b)
 		knoepfe[id] = b
 		var rand := MarginContainer.new()
-		for k in ["left", "right", "top", "bottom"]: rand.add_theme_constant_override("margin_" + k, 14)
+		_raender.append(rand)
 		var r := GrowStil.an().rolle(rand)
 		r.visible = false
 		r.scroll_deadzone = 1000000      # das Wischen macht _input, auch über Knöpfen
@@ -63,6 +75,7 @@ func _ready() -> void:
 			g.columns = teile.size()
 			g.add_theme_constant_override("h_separation", 6)
 			v.add_child(g)
+			_mappen_reihen.append(g)
 			for t in teile:
 				var u: String = t[0]
 				var kn := GrowStil.an().knopf(t[1], func(): zeige(u), "still", 56)
@@ -81,7 +94,10 @@ func _ready() -> void:
 		seiten.pflanze.eigene.append(e)
 		if seiten.pflanze._jetzt == "steuern": seiten.pflanze.zeige("steuern")
 		if _bereit: _sichere())
-	seiten.tagebuch.geaendert.connect(func(): if _bereit: _sichere())
+	seiten.tagebuch.geaendert.connect(func():
+		_fuelle_pflanzen()
+		if _bereit: _sichere())
+	seiten.tagebuch.gezeigt.connect(_markiere)
 	seiten.tagebuch.frage_reife.connect(func(p):
 		seiten.reife.fuer(p)
 		zeige("reife"))
@@ -97,10 +113,13 @@ func _ready() -> void:
 	seiten.tagebuch.hasch_daraus.connect(func(p):
 		zeige("harzbuch")
 		seiten.harzbuch.aus_pflanze(p))
-	for x in ["diagnose", "bericht", "harzbuch"]: seiten[x].geaendert.connect(func(): if _bereit: _sichere())
+	for x in ["diagnose", "bericht", "harzbuch"]: seiten[x].geaendert.connect(func():
+		_fuelle_pflanzen()
+		if _bereit: _sichere())
 	_hole()
 	_bereit = true
-	get_viewport().size_changed.connect(_richte)
+	# Erst danach: Mitten im Umschalten würde Godot die Schrift mit dem alten Maßstab malen, also unscharf.
+	get_viewport().size_changed.connect(_richte, CONNECT_DEFERRED)
 	_richte()
 	zeige("tagebuch")
 
@@ -111,14 +130,125 @@ var _unter := {}       # Platz in der Leiste -> zuletzt gezeigte Unterseite
 var _teil := ""        # die gezeigte Unterseite
 var _gitter: GridContainer
 
-# Hochkant kommt die Leiste nach unten, quer nach links.
-func _richte() -> void:
+# --- Fenster und Seitenleiste ------------------------------------------------------------------
+# Am PC nicht in Handygröße starten. Wer das Fenster schon selbst gewählt hat, behält es.
+func _fenster() -> void:
+	if OS.has_feature("web") or OS.has_feature("mobile") or DisplayServer.get_name() == "headless": return
+	var w := get_window()
+	w.min_size = Vector2i(400, 600)
+	if w.size != Vector2i(405, 720) and w.size != Vector2i(1080, 1920): return
+	var platz := DisplayServer.screen_get_usable_rect(w.current_screen)
+	if platz.size.x < 1500 or platz.size.y < 900:
+		w.mode = Window.MODE_MAXIMIZED
+		return
+	w.size = Vector2i(1440, 860)
+	w.position = platz.position + (platz.size - w.size) / 2
+
+# Bildpunkte je Punkt: Am scharfen Bildschirm sind es zwei oder drei.
+static func _dichte() -> float:
+	if OS.has_feature("web"): return clampf(DisplayServer.screen_get_scale(), 1.0, 4.0)
+	if OS.has_feature("windows"): return clampf(DisplayServer.screen_get_dpi() / 96.0, 1.0, 4.0)
+	return 1.0
+
+# Quer und breit genug für Seitenleiste und Spalten? Sonst gilt die Handy-Anordnung.
+func _passt_pc() -> bool:
 	var g := Vector2(get_window().size)
-	var hoch := g.y > g.x * 1.05
-	get_window().content_scale_size = Vector2i(540, 960) if hoch else Vector2i(1180, 720)
-	_haupt.vertical = hoch
-	_gitter.columns = 6 if hoch else 1
-	_haupt.move_child(_haupt.get_child(0) if _haupt.get_child(0) != _platz else _haupt.get_child(1), 1 if hoch else 0)
+	return g.y <= g.x * 1.05 and g.x / (ProgAussehen.PC_KLEINSTE * _dichte()) >= ProgAussehen.PC_AB
+
+# So viele Einheiten hat das Fenster am PC.
+func _bezug_pc() -> Vector2i:
+	var g := Vector2(get_window().size)
+	var s := minf(g.x / ProgAussehen.BEZUG_PC.x, g.y / ProgAussehen.BEZUG_PC.y)
+	return Vector2i(g / clampf(s, ProgAussehen.PC_KLEINSTE * _dichte(), ProgAussehen.PC_GROESSTE * _dichte()))
+
+func _seitenleiste() -> void:
+	_links = PanelContainer.new()
+	_links.add_theme_stylebox_override("panel", ProgAussehen.leiste())
+	_links.custom_minimum_size.x = ProgAussehen.LEISTE_BREIT
+	_haupt.add_child(_links)
+	var v := GrowStil.an().stapel(2)
+	_links.add_child(GrowStil.an().rolle(v))
+	for g in GRUPPEN:
+		var t := GrowStil.an().text(g[0], ProgBlick.LEISE, ProgAussehen.KLEIN, false, false)
+		var r := MarginContainer.new()
+		r.add_theme_constant_override("margin_left", 14)
+		r.add_theme_constant_override("margin_top", 6 if v.get_child_count() == 0 else 16)
+		r.add_child(t)
+		v.add_child(r)
+		for x in g[1]:
+			var id: String = x[0]
+			eintraege[id] = _eintrag(v, x[1], func():
+				if id == "tagebuch":
+					zeige(id)
+					seiten.tagebuch.liste()
+				else: zeige(id))
+		if g[0] == GRUPPEN[0][0]:
+			_pflanzen = GrowStil.an().stapel(2)
+			v.add_child(_pflanzen)
+
+func _eintrag(ziel: Node, t: String, tu: Callable) -> Button:
+	var b := GrowStil.an().knopf(t, tu, "still", 38)
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.clip_text = true
+	ziel.add_child(b)
+	_faerbe_eintrag(b, false)
+	return b
+func _faerbe_eintrag(b: Button, an: bool) -> void:
+	for z in ["normal", "hover", "pressed"]: b.add_theme_stylebox_override(z, ProgAussehen.eintrag(an, z))
+	var f: Color = ProgAussehen.knopf_schrift(an) if an else b.get_meta("farbe", ProgBlick.PAPIER)
+	for z in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color"]: b.add_theme_color_override(z, f)
+
+# Die lebenden Pflanzen direkt in der Leiste. Farbe zeigt, wie eilig heute etwas ist.
+func _fuelle_pflanzen() -> void:
+	if not seiten.has("tagebuch"): return
+	for k in _pflanzen.get_children():
+		_pflanzen.remove_child(k)
+		k.queue_free()
+	for p in seiten.tagebuch.buch.lebende():
+		var id := int(p.id)
+		var l: Array = seiten.tagebuch.buch.heute_dran(p)
+		var b := _eintrag(_pflanzen, "    " + p.name, func():
+			zeige("tagebuch")
+			seiten.tagebuch.zeige(id))
+		b.set_meta("id", id)
+		b.set_meta("farbe", [ProgBlick.PAPIER, ProgBlick.PAPIER, ProgBlick.GELB, ProgBlick.ROT][clampi(l[0][0] if not l.is_empty() else 0, 0, 3)])
+	_markiere()
+
+func _markiere() -> void:
+	var offen: int = seiten.tagebuch._offen if seiten.has("tagebuch") and _teil == "tagebuch" else -1
+	for x in eintraege: _faerbe_eintrag(eintraege[x], x == _teil and offen < 0)
+	for b in _pflanzen.get_children(): _faerbe_eintrag(b, b.get_meta("id") == offen)
+
+# Am Handy steht die Leiste unten, am PC gibt es eine Seitenleiste mit allen Seiten.
+func _richte() -> void:
+	var breit := _passt_pc()
+	var neu := breit != ProgBlick.breit
+	ProgBlick.breit = breit
+	var bezug := _bezug_pc() if breit else ProgAussehen.BEZUG_HANDY
+	if get_window().content_scale_size != bezug: get_window().content_scale_size = bezug
+	var frei := maxi(0, bezug.x - ProgAussehen.LEISTE_BREIT - 2 * ProgAussehen.RAND_PC - ProgAussehen.INHALT_MAX) if breit else 0
+	_haupt.vertical = not breit
+	_links.visible = breit
+	_unten.visible = not breit
+	for r in _mappen_reihen: r.visible = not breit
+	for r in _raender:
+		var x: int = ProgAussehen.RAND_PC if breit else ProgAussehen.RAND_HANDY
+		for k in ["left", "right", "top", "bottom"]: r.add_theme_constant_override("margin_" + k, x + (frei if k == "right" else 0))
+	if not neu: return
+	for c in get_tree().get_nodes_in_group("prog_hoehe"): if is_ancestor_of(c): c.custom_minimum_size.y = c.get_meta("hoehen")[1 if breit else 0]
+	for t in get_tree().get_nodes_in_group("prog_teiler"): if is_ancestor_of(t): ProgBlick.stelle_teiler(t)
+	for x in seiten: seiten[x].umbau()
+
+func _unhandled_key_input(ev: InputEvent) -> void:
+	if not ev.pressed or ev.echo: return
+	if ev.keycode == KEY_F and ev.ctrl_pressed:
+		zeige("nachschlag")
+		seiten.nachschlag.suche_an()
+		get_viewport().set_input_as_handled()
+	elif ev.keycode == KEY_F11 and not OS.has_feature("web"):
+		var w := get_window()
+		w.mode = Window.MODE_WINDOWED if w.mode == Window.MODE_FULLSCREEN else Window.MODE_FULLSCREEN
 
 # id ist ein Platz in der Leiste (hilfe) oder eine Unterseite (reife).
 func zeige(id: String) -> void:
@@ -139,6 +269,7 @@ func zeige(id: String) -> void:
 	seiten[teil].auf()
 	for x in knoepfe: seiten[teil]._faerbe(knoepfe[x], x == platz, 2)
 	for x in _reiter: seiten[teil]._faerbe(_reiter[x], x == teil, 2)
+	_markiere()
 
 # --- Wischen wie auf dem Handy ----------------------------------------------------------
 # Auch wenn der Finger auf einem Knopf anfängt. Regler bleiben Regler.
@@ -146,7 +277,19 @@ var _finger := Vector2.INF
 var _wischt := false
 var _schwung := 0.0
 
+# Esc geht eine Ebene zurück. Beim Schreiben schließt es zuerst nur das Feld, damit nichts verloren geht.
+func _esc() -> void:
+	var f := get_viewport().gui_get_focus_owner()
+	if f is LineEdit and f != seiten.nachschlag._feld: f.release_focus()
+	elif not (seiten.has(_teil) and seiten[_teil].zurueck()): return
+	get_viewport().set_input_as_handled()
+
 func _input(ev: InputEvent) -> void:
+	if ev is InputEventKey and ev.keycode == KEY_ESCAPE:
+		if ev.pressed and not ev.echo: _esc()
+		return
+	# Mit der Maus rollt man am Rad. Ziehen soll dort keine Klicks verschlucken.
+	if ProgBlick.breit and not DisplayServer.is_touchscreen_available(): return
 	if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT:
 		if ev.pressed:
 			_schwung = 0.0
@@ -201,3 +344,4 @@ func _hole() -> void:
 	seiten.harzbuch.liste()
 	seiten.bericht.grows.laden(d.get("grows", []))
 	seiten.bericht.uebersicht()
+	_fuelle_pflanzen()

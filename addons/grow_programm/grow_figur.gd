@@ -1,11 +1,10 @@
 class_name GrowFigur
-# Wer durch die simulierten Grow-Berichte führt. Alle drei sind frei erfunden.
-# Sie sagen nur, was in der Pflanze passiert und was zu tun ist. Kommentare gehören ins Voiceover.
+# Balduin Knaster führt durch die simulierten Grow-Berichte. Er ist frei erfunden.
+# Er sagt nur, was in der Pflanze passiert und was zu tun ist. Kommentare gehören ins Voiceover.
 
-const LISTE := {
-	"balduin": {"name": "Balduin Knaster", "wer": "Botaniker aus dem Jahr 1896"},
-	"bruno": {"name": "Bruno", "wer": "alter Berberaffe aus dem Rif"},
-	"xill": {"name": "Xill", "wer": "Forscherin von einem Planeten ohne Pflanzen"}}
+const NAME := "Balduin Knaster"
+const WER := "Botaniker aus dem Jahr 1896"
+const BOGEN := "res://addons/grow_programm/figuren/balduin.png"
 
 # Zu jedem Ereignis eine Information. "an:" = der Fehler beginnt, "aus:" = gefunden und behoben.
 const INFO := {
@@ -54,9 +53,9 @@ static func satz(was: String, saat: int, n := 1) -> String:
 	return l[(absi(saat) + n) % l.size()]
 
 const MIENEN := ["ruhig", "redet", "froh", "erschrickt", "blinzelt"]
-static func bild(figur: String, miene := "ruhig") -> AtlasTexture:
+static func bild(miene := "ruhig") -> AtlasTexture:
 	var t := AtlasTexture.new()
-	t.atlas = load("res://addons/grow_programm/figuren/%s.png" % figur)
+	t.atlas = load(BOGEN)
 	t.region = Rect2(MIENEN.find(miene) * 96, 0, 96, 112)
 	return t
 static func miene(was: String) -> String:

@@ -16,7 +16,7 @@ func _ready() -> void:
 	var leer := 0
 	var tot := 0
 	for i in 60:
-		var x := GrowBericht.rechne(self, GrowBericht.wuerfle(20000 + i), GrowFigur.LISTE.keys()[i % 3])
+		var x := GrowBericht.rechne(self, GrowBericht.wuerfle(20000 + i))
 		g.append(x.ende.gramm)
 		ernte.append(x.ende.gesamt)
 		if x.ende.wie == "tot": tot += 1

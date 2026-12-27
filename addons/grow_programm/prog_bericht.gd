@@ -6,12 +6,12 @@ extends ProgBlick
 signal geaendert
 var grows := GrowGrows.new()
 var buch: GrowTagebuch
-var figur := "balduin"
 var stufe := -1
 var kammer := ProgKammer.new()
 var bericht: GrowBericht
-var _k: VBoxContainer
-var _wochen: VBoxContainer
+var _k: Container
+var _wochen: Container
+var _seite_links: Container      # Kopf und Aufbau, am PC auch die Ernte
 var _laeuft := 0          # Nummer des laufenden Berichts, 0 = keiner
 var _nr := 0
 var _echt := {}
@@ -25,37 +25,40 @@ func baue() -> void:
 	kammer.baue(230, 260)
 	kammer.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	add_child(kammer)
-	_k = stil.stapel(12)
-	add_child(_k)
+	_k = seite()
 	uebersicht()
+
+func umbau() -> void: if _laeuft == 0 or (bericht and not bericht.ende.is_empty()): uebersicht()
+func zurueck() -> bool:
+	if _uebersicht: return false
+	uebersicht()
+	return true
+var _uebersicht := true
 
 func uebersicht() -> void:
 	_laeuft = 0
 	neu_von_oben(_k)
+	_uebersicht = true
 	_k.add_child(kopf("Grow-Berichte"))
 	_k.add_child(text("Ein ausgedachter Grower baut an, das Programm rechnet jede Stunde mit. Jeder Bericht ist anders, mit echten Folgen für jeden Fehler. Alles ist simuliert, nichts davon ist von jemandem abgeschrieben.", LEISE))
-	var f := kasten(_k, "Wer führt durch den Bericht?")
-	var g := reihen(f, 3)
-	for id in GrowFigur.LISTE:
-		var wer: String = id
-		var v := stil.stapel(4)
-		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		g.add_child(v)
-		v.add_child(_portrait(wer, "froh" if wer == figur else "ruhig", 132))
-		var b := knopf(v, GrowFigur.LISTE[wer].name.split(" ")[0], func():
-			figur = wer
-			uebersicht(), "gewaehlt" if wer == figur else "still")
-		b.custom_minimum_size.y = 50
-	f.add_child(text("%s, %s." % [GrowFigur.LISTE[figur].name, GrowFigur.LISTE[figur].wer], LEISE))
-	var e := kasten(_k, "Wie viel Erfahrung?")
-	auswahl(e, [[-1, "Zufall"], [0, "Erster Grow"], [1, "Ein paar"], [3, "Alter Hase"]], stufe, func(x): stufe = x, 2)
-	knopf(_k, "Neuen Bericht schreiben", func(): starte(randi() % 9000 + 1000), "handeln")
+	var k := kasten(_k, "Neuer Bericht")
+	var h := stil.reihe(12)
+	k.add_child(h)
+	h.add_child(_portrait("ruhig", 132))
+	var v := stil.stapel(6)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(v)
+	v.add_child(stil.text(GrowFigur.NAME, GELB, ProgAussehen.KASTENTITEL))
+	v.add_child(text("Führt Woche für Woche durch den Grow.", LEISE))
+	k.add_child(text("Wie viel Erfahrung hat der Grower?"))
+	auswahl(k, [[-1, "Zufall"], [0, "Erster Grow"], [1, "Ein paar"], [3, "Alter Hase"]], stufe, func(x): stufe = x, 2)
+	knopf(k, "Bericht schreiben", func(): starte(randi() % 9000 + 1000), "handeln")
 	_vergleich()
 	_echte()
 
-func _portrait(wer: String, miene: String, hoch: int) -> TextureRect:
+func _portrait(miene: String, hoch: int) -> TextureRect:
 	var t := TextureRect.new()
-	t.texture = GrowFigur.bild(wer, miene)
+	t.texture = GrowFigur.bild(miene)
 	t.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -70,26 +73,28 @@ func starte(saat: int, plan := {}, echt := {}) -> void:
 	_laeuft = ich
 	_echt = echt
 	neu_von_oben(_k)
+	_uebersicht = false
 	knopf(_k, "Alle Berichte", uebersicht)
+	var t := zwei(_k, 0.3, false, [1, 2])
+	_seite_links = t[0]
 	var h := stil.reihe(12)
-	_k.add_child(h)
-	h.add_child(_portrait(figur, "redet", 150))
+	kasten(_seite_links).add_child(h)
+	h.add_child(_portrait("redet", 150))
 	var v := stil.stapel(4)
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(v)
-	v.add_child(stil.text(GrowFigur.LISTE[figur].name, GELB, 30))
+	v.add_child(stil.text(GrowFigur.NAME, GELB, ProgAussehen.KASTENTITEL))
 	v.add_child(text("Bericht Nr. %d, simuliert" % saat, LEISE))
 	v.add_child(text("%s, %s%s" % [plan.sorte.name, "Autoflower, " if plan.auto else "", GrowDaten.ERFAHRUNG_NAME[plan.stufe]]))
-	var d := kasten(_k, "Der Aufbau")
+	var d := kasten(_seite_links, "Der Aufbau")
 	for x in [["Fläche", String(plan.zelt) + ("" if String(plan.zelt).contains("m²") else " cm")], ["Lampe", "%d Watt, etwa %d µmol" % [plan.watt, roundi(plan.ppfd)]], ["Pflanzen", str(plan.pflanzen)], ["Topf", "%d Liter %s" % [roundi(plan.topf), {"erde": "Erde", "coco": "Kokos", "hydro": "Wassertank"}[plan.substrat]]]]:
 		var w: String = x[1]
 		zeile(d, x[0], func(): return w)
 	_uhr = text("Die Pflanze wächst ...", GELB)
-	_k.add_child(_uhr)
-	_wochen = stil.stapel(12)
-	_k.add_child(_wochen)
+	_seite_links.add_child(_uhr)
+	_wochen = t[1]
 	bericht = GrowBericht.new()
-	bericht.fange_an(plan, figur)
+	bericht.fange_an(plan)
 	var ber := bericht
 	var l: GrowLauf = await GrowLauf.laufe(self, kammer._teller, plan, func(x):
 		if _laeuft != ich: x.fertig = true
@@ -135,7 +140,7 @@ func _karte(w: Dictionary) -> void:
 	var v := stil.stapel(4)
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(v)
-	v.add_child(stil.text("Woche %d, %s" % [w.woche, w.phase], PAPIER, 28))
+	v.add_child(stil.text("Woche %d, %s" % [w.woche, w.phase], PAPIER, ProgAussehen.KASTENTITEL))
 	v.add_child(text("%d cm hoch, %d Stunden Licht, %d Grad, %d %% Luftfeuchte" % [w.hoehe, w.stunden, w.temp, w.feuchte], LEISE))
 	if w.male > 0: v.add_child(text("%d-mal gegossen, %s Liter" % [w.male, GrowStil.komma(w.liter)], LEISE))
 	if w.bluete_g >= 1.0: v.add_child(text("%d g Blüte an der Pflanze" % roundi(w.bluete_g), LEISE))
@@ -147,24 +152,26 @@ func _karte(w: Dictionary) -> void:
 
 func _schluss(b: GrowBericht) -> void:
 	var e := b.ende
-	var k := kasten(_wochen, "Eingegangen an Tag %d" % e.tage if e.wie == "tot" else "Ernte nach %d Tagen" % e.tage)
+	# Am PC steht die Ernte links neben den Wochen, am Handy darunter.
+	var ziel: Container = _seite_links if breit else _wochen
+	var k := kasten(ziel, "Eingegangen an Tag %d" % e.tage if e.wie == "tot" else "Ernte nach %d Tagen" % e.tage)
 	var h := stil.reihe(12)
 	k.add_child(h)
-	h.add_child(_portrait(b.figur, GrowFigur.miene(e.was), 130))
+	h.add_child(_portrait(GrowFigur.miene(e.was), 130))
 	var v := stil.stapel(4)
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(v)
 	v.add_child(text(e.satz, GELB))
 	if e.wie != "tot":
-		v.add_child(stil.text("%d g je Pflanze" % roundi(e.gramm), PAPIER, 34))
-		v.add_child(text("%d g insgesamt, %s g je Watt, frisch gewogen %d g je Pflanze" % [roundi(e.gesamt), GrowStil.komma(e.g_watt, 2), roundi(e.frisch)], LEISE))
+		v.add_child(stil.text("%d g je Pflanze" % roundi(e.gramm), PAPIER, ProgAussehen.TITEL))
+		v.add_child(text("%d g insgesamt, %s g je Watt" % [roundi(e.gesamt), GrowStil.komma(e.g_watt, 2)], LEISE))
 		if e.schimmel > 0.03: v.add_child(text("Ein Teil war verschimmelt und musste weg.", ROT))
 		_balken(k, [["Dieser Grow", e.gramm, GELB]] + ([["In echt", float(_echt.gramm), GRUEN]] if _echt.has("gramm") else []) + [["Üblich in Deutschland, drinnen mit Lampe", 35.0, BLAU]])
 		k.add_child(text("Vergleich: %s, %s." % [GrowDaten.QUELLEN.geisenheim.name, GrowDaten.QUELLEN.geisenheim.wer], LEISE))
 	if not _echt.is_empty(): k.add_child(text("Das Modell kennt nur die Eckdaten. Weicht es ab, lag es an etwas, das nicht in den Zahlen steht.", LEISE))
 	var hf := b.hauptfehler()
 	if not hf.is_empty():
-		var x := kasten(_wochen, "Was hat es gekostet?")
+		var x := kasten(ziel, "Was hat es gekostet?")
 		x.add_child(text("Der größte Fehler: %s, ab Tag %d%s." % [GrowLauf.FEHLER[hf.id], hf.von, ", nie bemerkt" if int(hf.bis) < 0 else ", bemerkt an Tag %d" % int(hf.bis)]))
 		var kn := knopf(x, "Denselben Grow ohne diesen Fehler rechnen", func(): pass, "handeln")
 		kn.pressed.connect(func():
@@ -181,7 +188,7 @@ func _schluss(b: GrowBericht) -> void:
 			_balken(x, [["Mit dem Fehler", e.gramm, ROT], ["Ohne ihn", g, GRUEN]])
 			x.add_child(text("Der Fehler hat %d g je Pflanze gekostet." % roundi(g - e.gramm) if g - e.gramm >= 1.0 else "Er hat am Ende kaum etwas ausgemacht."))
 			)
-	knopf(_wochen, "Noch ein Bericht", func(): starte(randi() % 9000 + 1000), "handeln")
+	knopf(ziel, "Noch ein Bericht", func(): starte(randi() % 9000 + 1000), "handeln")
 
 func _balken(ziel: Node, l: Array) -> void:
 	var hoch := 1.0
@@ -230,6 +237,7 @@ func _echte() -> void:
 		knopf(k, "%s, %d g je Pflanze" % [GrowGrows.WO[g.wo], roundi(g.gramm)], func(): _einer(id))
 
 func _einer(id: int) -> void:
+	_uebersicht = false
 	var g := {}
 	for x in grows.liste: if int(x.id) == id: g = x
 	if g.is_empty(): return
@@ -252,6 +260,7 @@ func _einer(id: int) -> void:
 		uebersicht())
 
 func formular(alt: Dictionary) -> void:
+	_uebersicht = false
 	neu_von_oben(_k)
 	var g: Dictionary = alt.duplicate(true) if not alt.is_empty() else GrowGrows.sauber({"gramm": 30.0, "m2": 1.0, "watt": 200.0, "pflanzen": 2, "tage": 98})
 	var gesamt := [g.gramm * g.pflanzen]

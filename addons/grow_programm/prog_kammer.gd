@@ -66,6 +66,15 @@ func _an_lampe(g: Vector3, o: Vector3, m: Material) -> void:
 
 func stelle_hinein(n: Node3D) -> void: _teller.add_child(n)
 
+# Wie weit die Pflanze zur Seite reicht, vom Topf aus. Runtergebundene Triebe ragen weit hinaus.
+func reicht() -> float:
+	var r := 0.0
+	for n in _teller.find_children("*", "GeometryInstance3D", true, false):
+		if not n.is_visible_in_tree(): continue
+		var b: AABB = _teller.global_transform.affine_inverse() * n.global_transform * n.get_aabb()
+		r = maxf(r, maxf(maxf(absf(b.position.x), absf(b.end.x)), maxf(absf(b.position.z), absf(b.end.z))))
+	return r
+
 # Die Pflanze füllt das Bild, die Lampe hängt gerade noch oben im Rand.
 func blick(gross: float, _nah := 0.0, _eigene := 0.0) -> void:
 	var spitze := 0.26 + gross
@@ -73,7 +82,7 @@ func blick(gross: float, _nah := 0.0, _eigene := 0.0) -> void:
 	_lampe.position.y = _hoch
 	var unten := -0.06
 	var hoch := maxf((_hoch - 0.12 - unten), 0.75)
-	var breit := 0.55 + gross * 0.75
+	var breit := maxf(0.55 + gross * 0.75, reicht() * 2.1)
 	var tan_v := tan(deg_to_rad(kamera.fov * 0.5))
 	var seite := float(size.x) / maxf(size.y, 1.0)
 	var weit := maxf(hoch * 0.5 / tan_v, breit * 0.5 / (tan_v * seite))

@@ -10,7 +10,8 @@ var bild := TextureRect.new()
 var tempo := 0.0             # Pflanzentage je Sekunde
 var eigene := []             # Sorten aus der Zucht: [{"sorte", "genom", "saat"}]
 var _jetzt := "zustand"
-var _inhalt: VBoxContainer
+var _inhalt: Container
+var _reiter_reihe: GridContainer
 var _oben: Label
 var _unten: Label
 var _tempo_reihe: Control
@@ -48,18 +49,16 @@ func baue() -> void:
 	_teiler.add_child(rechts)
 	links.add_child(bild)
 	# Hochkant steht das Bild oben, quer daneben.
-	resized.connect(func():
-		var quer := size.x > 800.0
-		_teiler.vertical = not quer
-		bild.custom_minimum_size.y = 560 if quer else 330)
+	links.size_flags_stretch_ratio = 0.42
+	rechts.size_flags_stretch_ratio = 0.58
 	bild.resized.connect(func(): kammer.size = Vector2i(maxi(120, int(bild.size.x / 1.5)), maxi(120, int(bild.size.y / 1.5))))
-	_oben = stil.text("", PAPIER, 32)
+	_oben = stil.text("", PAPIER, ProgAussehen.ERGEBNIS)
 	_oben.position = Vector2(14, 8)
 	_oben.add_theme_color_override("font_outline_color", GRUND)
 	_oben.add_theme_constant_override("outline_size", 10)
 	_oben.autowrap_mode = TextServer.AUTOWRAP_OFF
 	bild.add_child(_oben)
-	_unten = stil.text("", GELB, 24)
+	_unten = stil.text("", GELB, ProgAussehen.TEXT)
 	_unten.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	_unten.offset_left = 14; _unten.offset_right = -14; _unten.offset_top = -72; _unten.offset_bottom = -8
 	_unten.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
@@ -68,14 +67,23 @@ func baue() -> void:
 	bild.add_child(_unten)
 	_tempo_reihe = auswahl(links, [[0.0, "Pause"], [0.5, "Langsam"], [3.0, "Schnell"], [12.0, "Turbo"]], 0.0, func(x): tempo = x, 4)
 	var r := reihen(rechts, 3)
+	_reiter_reihe = r
 	for x in REITER:
 		var id: String = x[0]
 		_reiter[id] = knopf(r, x[1], func(): zeige(id))
-		_reiter[id].custom_minimum_size.y = 50
-	_inhalt = stil.stapel(12)
-	rechts.add_child(_inhalt)
+	_inhalt = seite(rechts, 2, 340)
+	umbau()
+	get_viewport().size_changed.connect(umbau, CONNECT_DEFERRED)
 	sim.ereignis.connect(func(t, st): if st >= 2: _meldung = "Tag %d: %s" % [int(sim.tag), t])
 	neue_pflanze("white_widow")
+
+# Am PC füllt die Pflanze die linke Hälfte, die Reiter stehen in einer Reihe.
+func umbau() -> void:
+	_teiler.vertical = not breit
+	_teiler.add_theme_constant_override("separation", ProgAussehen.LUFT * 2 if breit else ProgAussehen.LUFT)
+	# So hoch wie das Fenster, damit die Tempo-Knöpfe darunter noch zu sehen sind.
+	bild.custom_minimum_size.y = clampf(get_viewport_rect().size.y - 2 * ProgAussehen.RAND_PC - ProgAussehen.H_KNOPF[1] - 2 * ProgAussehen.LUFT, 360.0, 900.0) if breit else 330.0
+	_reiter_reihe.columns = 6 if breit else 3
 
 func auf() -> void: kammer.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 func zu() -> void: kammer.render_target_update_mode = SubViewport.UPDATE_DISABLED
@@ -200,7 +208,7 @@ func _zustand() -> void:
 func _steuern() -> void:
 	if sim.ernte == null:
 		var h := kasten(_inhalt, "Handgriffe")
-		var g := reihen(h, 3)
+		var g := reihen(h, 2 if breit else 3)
 		knopf(g, "Gießen", func(): _tu(func(): sim.giesse(), "Gegossen."))
 		knopf(g, "Toppen", func(): _tu(func(): return p().toppe(), "Spitze abgeschnitten.", "Dafür ist sie zu klein oder schon in der Blüte."))
 		knopf(g, "Entlauben", func(): _tu(func(): p().entlaube(0.2), "Schattenblätter abgenommen."))
@@ -318,7 +326,7 @@ func _duft() -> void:
 	zeile(c, "Harzköpfe", func():
 		if p() == null or p().bluete < 0.3: return "noch kaum welche" if p() else ""
 		var t := p().trichom_anteile()
-		return "%d %% klar, %d %% milchig, %d %% Bernstein" % [roundi(t.klar * 100), roundi(t.milchig * 100), roundi(t.bernstein * 100)])
+		return "%d %% klar\n%d %% milchig\n%d %% Bernstein" % [roundi(t.klar * 100), roundi(t.milchig * 100), roundi(t.bernstein * 100)])
 	var g: Dictionary = p().genom if p() else (sim.ernte.genom if sim.ernte else {})
 	if not g.is_empty():
 		var e := kasten(_inhalt, "Was im Erbgut steckt")
@@ -396,8 +404,8 @@ func _reihe(spalte: int) -> Array:
 
 func _verlauf() -> void:
 	var a := kasten(_inhalt, "Gewicht ohne Wasser")
-	kurve(a, func(): return [["Blatt", Color("4f9a4a"), _reihe(1)], ["Stiel", Color("8a6a48"), _reihe(2)], ["Wurzel", LEISE, _reihe(3)], ["Blüte", Color("e8b23c"), _reihe(4)]], "g")
-	namen(a, [["Blüte", Color("e8b23c")], ["Blatt", Color("6fc068")], ["Stiel", Color("b48c60")], ["Wurzel", LEISE]])
+	kurve(a, func(): return [["Blatt", ProgAussehen.K_BLATT, _reihe(1)], ["Stiel", ProgAussehen.K_STIEL, _reihe(2)], ["Wurzel", LEISE, _reihe(3)], ["Blüte", ProgAussehen.K_BLUETE, _reihe(4)]], "g")
+	namen(a, [["Blüte", ProgAussehen.K_BLUETE], ["Blatt", ProgAussehen.K_BLATT], ["Stiel", ProgAussehen.K_STIEL], ["Wurzel", LEISE]])
 	a.add_child(text("In der Blüte wird das Laub weniger. Die Pflanze räumt alte Blätter leer und steckt alles in die Blüten.", LEISE))
 	var b := kasten(_inhalt, "THC und Terpene")
 	kurve(b, func(): return [["THC", ROT, _reihe(5)], ["Terpene", BLAU, _reihe(6).map(func(v): return Vector2(v.x, v.y / 10.0))]], "%")

@@ -2,17 +2,19 @@ class_name ProgRechner
 extends ProgBlick
 # Rechner für den Alltag. Jeder Regler wirkt sofort.
 
+var _k: ProgSpalten
 func baue() -> void:
 	add_child(kopf("Rechner"))
+	_k = seite()
 	_licht(); _lampe(); _luft(); _strom(); _duenger(); _ablauf(); _trocken(); _kalender(); _recht()
 
 func _erg(k: VBoxContainer) -> Label:
-	var l := stil.text("", GELB, 30)
+	var l := stil.text("", GELB, ProgAussehen.ERGEBNIS)
 	k.add_child(l)
 	return l
 
 func _licht() -> void:
-	var k := kasten(self, "Licht am Tag (DLI)")
+	var k := kasten(_k, "Licht am Tag (DLI)")
 	var w := {"p": 600.0, "h": 12.0}
 	var e := _erg(k)
 	var n := text("", LEISE)
@@ -26,7 +28,7 @@ func _licht() -> void:
 	tu.call()
 
 func _lampe() -> void:
-	var k := kasten(self, "Reicht meine Lampe?")
+	var k := kasten(_k, "Reicht meine Lampe?")
 	var w := {"w": 150.0, "e": 2.6, "b": 80.0, "t": 80.0}
 	var e := _erg(k)
 	var l := stil.stapel(4)
@@ -46,7 +48,7 @@ func _lampe() -> void:
 	tu.call()
 
 func _ablauf() -> void:
-	var k := kasten(self, "Ablaufwasser deuten")
+	var k := kasten(_k, "Ablaufwasser deuten")
 	var w := {"er": 1.6, "ea": 2.4, "pr": 6.3, "pa": 6.0, "k": false}
 	var l := stil.stapel(6)
 	var tu := func():
@@ -62,7 +64,7 @@ func _ablauf() -> void:
 	tu.call()
 
 func _luft() -> void:
-	var k := kasten(self, "Luft (VPD)")
+	var k := kasten(_k, "Luft (VPD)")
 	var w := {"t": 25.0, "f": 58.0}
 	var e := _erg(k)
 	var n := text("", LEISE)
@@ -79,7 +81,7 @@ func _luft() -> void:
 	tu.call()
 
 func _strom() -> void:
-	var k := kasten(self, "Strom")
+	var k := kasten(_k, "Strom")
 	var w := {"w": 240.0, "h": 14.0, "t": 100.0, "c": 34.0}
 	var e := _erg(k)
 	var n := text("", LEISE)
@@ -95,7 +97,7 @@ func _strom() -> void:
 	tu.call()
 
 func _duenger() -> void:
-	var k := kasten(self, "Dünger mischen")
+	var k := kasten(_k, "Dünger mischen")
 	var w := {"l": 5.0, "a": 0.5, "z": 1.6, "m": 0.4}
 	var e := _erg(k)
 	var n := text("", LEISE)
@@ -110,7 +112,7 @@ func _duenger() -> void:
 	tu.call()
 
 func _trocken() -> void:
-	var k := kasten(self, "Frisch zu trocken")
+	var k := kasten(_k, "Frisch zu trocken")
 	var e := _erg(k)
 	var tu := func(x): e.text = "%s g trocken" % GrowStil.komma(GrowRechner.trocken(x), 0)
 	regler(k, "Frisch gewogen", 10, 1000, 10, 200, func(x): return "%d g" % x, tu)
@@ -118,7 +120,7 @@ func _trocken() -> void:
 	tu.call(200.0)
 
 func _kalender() -> void:
-	var k := kasten(self, "Anbaukalender")
+	var k := kasten(_k, "Anbaukalender")
 	var w := {"v": 35, "b": 63, "a": false}
 	var l := stil.stapel(6)
 	var heute := Time.get_unix_time_from_system()
@@ -136,7 +138,7 @@ func _kalender() -> void:
 	tu.call()
 
 func _recht() -> void:
-	var k := kasten(self, "Was ist erlaubt?")
+	var k := kasten(_k, "Was ist erlaubt?")
 	var w := {"p": 3, "d": 25.0, "u": 0.0}
 	var l := stil.stapel(6)
 	var tu := func():

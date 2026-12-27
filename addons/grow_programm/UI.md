@@ -1,0 +1,75 @@
+# UI: Aussehen und Anordnung
+
+Für alle, die das Aussehen vom Grow-Programm gestalten. Die Anordnung steht, das Aussehen ist frei.
+
+## Was du ändern darfst
+
+| Datei | Inhalt | Ändern? |
+|---|---|---|
+| `prog_aussehen.gd` | Farben, Schrift, Größen, Abstände, Kästen, Knöpfe, Regler, Seitenleiste | Ja, alles |
+| `schrift/`, `figuren/`, `harz/` | Schrift und Bilder | Ja, gleiche Dateinamen und Maße |
+| `prog_blick.gd` | Bausteine: Kasten, Knopf, Auswahl, Regler, Zeile, Kurve | Nur, wenn `prog_aussehen.gd` nicht reicht |
+| `prog_spalten.gd`, `programm.gd` | Spalten, Seitenleiste, Umschalten Handy und PC | Nein |
+| `prog_*.gd` (Seiten) | Was wo steht | Nein |
+| `grow_*.gd` | Modell, Wissen, Zahlen | Nein |
+
+In den Seiten steht keine Farbe und keine Schriftgröße. Alles kommt aus `ProgAussehen`.
+Die Namen dort bleiben, die Werte sind frei. Neue Werte und Funktionen sind erlaubt.
+
+## So ist der PC aufgebaut
+
+    +------------+---------------------------------------------+
+    | Leiste     | Titel                                       |
+    | 250 breit  | Kasten      Kasten      Kasten              |
+    |            | Kasten      Kasten                          |
+    +------------+---------------------------------------------+
+
+- Bezugsgröße 1760 x 990 Einheiten, das Fenster vergrößert alles gleichmäßig.
+- Links stehen immer alle 11 Seiten in vier Gruppen, dazu die eigenen Pflanzen.
+- Schmal oder hochkant gilt die Handy-Anordnung: 540 breit, eine Spalte, Leiste unten.
+- Kästen verteilen sich auf ein bis drei Spalten, je nach Platz.
+
+| Seite | Links | Rechts |
+|---|---|---|
+| Übersicht | alle Pflanzen als Kästen | |
+| Eine Pflanze | Plan, Heute, Eintragen | Kurven, Einträge |
+| Was hat sie? | Zeichen oder Frage | Pflanze, Vermutungen |
+| Wie lange noch? | Angaben | Antwort |
+| Soll ich ...? | Fragen | Antwort und Angaben |
+| Wissen | Suche und Gebiete | Einträge |
+| Harzbuch | Sammlung in Reihen, ein Stück: Bild | Daten |
+| Rechner | drei Spalten | |
+| Zelt | Pflanze in 3D | Reiter und Kästen |
+| Grow-Berichte | Balduin, Aufbau, Ernte | Wochen |
+| Versuch, Zucht | Einstellungen | Ergebnis |
+
+## Was die Farben bedeuten
+
+- `GELB`: gewählt, der eine wichtigste Knopf, das Ergebnis.
+- `ROT`: dringend oder Fehler. `GRUEN`: gut oder erledigt. `BLAU`: Vergleichswert.
+- `LEISE`: Nebentext und Quellen.
+- `K_BLUETE`, `K_BLATT`, `K_STIEL`: in Kurven und Anteilen überall gleich.
+
+Neue Farben sind frei, die Bedeutung bleibt. Text braucht mindestens 4,5 zu 1 Kontrast.
+
+## Regeln
+
+- Am Handy bleiben Knöpfe mindestens 58 Einheiten hoch (`H_KNOPF`, erster Wert), sonst trifft der Finger daneben.
+- Deutsche Wörter sind lang. Prüfe „Runterbinden“, „Kaliummangel“ und „Bleich unter der Lampe“.
+- Der Pixelschrift fehlen µ und ². Die kommen aus einer Ersatzschrift und sitzen etwas tiefer. Eine neue Schrift sollte beide haben.
+- Der Hinweis „simuliert“ und die Quellen bleiben lesbar.
+- Keine Marken, keine Shops, keine Aussagen zur Wirkung.
+- Nichts aus dem Internet laden. Das Programm läuft ohne Netz.
+
+## Ansehen und prüfen
+
+    godot --headless --import
+    godot --resolution 1600x900 test/bilder_pc.tscn          # 30 Bilder nach /tmp/b/pc
+    godot --resolution 1600x900 test/bilder_pc.tscn -- zelt  # nur eine Gruppe
+    godot --resolution 540x960 test/bilder.tscn              # Handy, nach /tmp/b
+    godot --headless test/pc.tscn                            # muss mit 0 Fehler enden
+
+Gruppen: `tagebuch hilfe wissen rechner zelt labor`.
+
+Arbeite auf einem eigenen Zweig (`ui`), der von `ausbau` abgeht. So kommen sich Aussehen und
+Inhalt nicht in die Quere.

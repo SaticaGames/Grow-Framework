@@ -9,7 +9,6 @@ const HOCH := 1920.0
 @export var name_im_bild := "SATICA"
 ## Nummer des Berichts. Andere Nummer, anderer Grow
 @export var nummer := 1704
-@export_enum("balduin", "bruno", "xill") var figur := "balduin"
 ## Sekunden für eine Woche, in der etwas passiert
 @export_range(1.0, 5.0, 0.1) var ereignis_sekunden := 2.4
 ## Sekunden für eine ruhige Woche
@@ -37,7 +36,7 @@ func _ready() -> void:
 	GrowBild.ruhig = true
 	GrowBild.fein = true
 	plan = GrowBericht.wuerfle(nummer)
-	bericht.fange_an(plan, figur)
+	bericht.fange_an(plan)
 	# Erst einmal ganz durchrechnen: Der Film muss vorher wissen, wie es ausgeht.
 	var l := GrowLauf.new()
 	add_child(l)
@@ -132,7 +131,7 @@ func _kasten(r: Rect2, f: Color) -> void:
 
 func _figur(x: float, y: float, gross: float, miene: String) -> void:
 	# y ist die Unterkante.
-	if _bogen == null: _bogen = load("res://addons/grow_programm/figuren/%s.png" % figur)
+	if _bogen == null: _bogen = load(GrowFigur.BOGEN)
 	_oben.draw_texture_rect_region(_bogen, Rect2(x, y - 112.0 * gross, 96.0 * gross, 112.0 * gross), Rect2(GrowFigur.MIENEN.find(miene) * 96, 0, 96, 112))
 
 # Bricht einen Satz in Zeilen, die passen.
@@ -201,7 +200,7 @@ func _anfang(t: float) -> void:
 	if t > 0.7: _text(h[1], B / 2, 420, _pass(h[1], 92, 980), GELB, 1, 14)
 	_figur(B / 2 - 96 * 3.5, 1290, 7.0, _spricht(t, 0.0, "Ein ganzer Satz zum Anfang, lang genug."))
 	_kasten(Rect2(110, 1290, 860, 214), _seh(GRUND, 0.94))
-	var a := "%s, %s" % [GrowFigur.LISTE[figur].name, GrowFigur.LISTE[figur].wer]
+	var a := "%s, %s" % [GrowFigur.NAME, GrowFigur.WER]
 	_text(a, B / 2, 1358, _pass(a, 60, 800), GELB, 1)
 	var b := "%s m² Zelt, %d Watt, %s" % [zahl(plan.m2, 1 if plan.m2 >= 1.0 else 2), plan.watt, "1 Pflanze" if plan.pflanzen == 1 else "%d Pflanzen" % plan.pflanzen]
 	_text(b, B / 2, 1424, _pass(b, 56, 800), PAPIER, 1)
@@ -292,7 +291,7 @@ func _schluss(t: float) -> void:
 
 func _texte() -> void:
 	var f := bericht.hauptfehler()
-	var wer: String = GrowFigur.LISTE[figur].name
+	var wer := GrowFigur.NAME
 	var e := bericht.ende
 	var l := _lehre()
 	var h := _haken()
@@ -310,4 +309,4 @@ func _texte() -> void:
 		"TEXT FÜR DAS TITELBILD", h[0] + ". " + h[1], "", "",
 		"ALT-TEXT", "Pixel-Animation: %s baut eine Cannabispflanze an. Zeitraffer über %d Wochen mit Sprechblasen, am Ende das Ergebnis." % [wer, bericht.wochen.size()], "", "",
 		"VOR DEM POSTEN", "- „Simulierter Grow“ muss im Bild bleiben, sonst halten es Leute für echt.", "- Im Post nichts verkaufen und keine Shops verlinken.", "- In Deutschland sind drei Pflanzen je Erwachsenem und 50 g zu Hause erlaubt."])
-	speichere("bericht_%d_%s_text.txt" % [nummer, figur], z)
+	speichere("bericht_%d_text.txt" % nummer, z)

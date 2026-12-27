@@ -2,14 +2,14 @@ class_name ProgReife
 extends ProgBlick
 # Wie lange noch? Kalender, Fäden, Harzköpfe.
 var w := {"auto": false, "bluetetag": 49, "wochen": 9.0, "faeden": -1.0, "koepfe": ""}
-var _k: VBoxContainer
+var _k: Container
 var _erg: VBoxContainer
 
 func baue() -> void:
 	add_child(kopf("Wie lange noch?"))
-	_erg = kasten(self)
-	_k = stil.stapel(12)
-	add_child(_k)
+	var t := zwei(self, 0.4, true, [1, 2])
+	_erg = kasten(t[0])
+	_k = t[1]
 	_felder()
 
 # Aus dem Tagebuch heraus mit den Werten der Pflanze öffnen.
@@ -33,5 +33,5 @@ func _felder() -> void:
 func _rechne() -> void:
 	leer(_erg)
 	var r := GrowReife.schaetze(w)
-	_erg.add_child(stil.text(r.satz, [BLAU, GELB, GRUEN, ROT][r.stufe], 32))
+	_erg.add_child(stil.text(r.satz, [BLAU, GELB, GRUEN, ROT][r.stufe], ProgAussehen.ERGEBNIS))
 	for x in r.warum: _erg.add_child(text(x, LEISE))

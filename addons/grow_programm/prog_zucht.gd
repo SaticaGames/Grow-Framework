@@ -9,8 +9,8 @@ var mutter := 0
 var vater := 1
 var zahl := 60
 var merk := "harz"
-var _wahl: VBoxContainer
-var _erg: VBoxContainer
+var _wahl: Container
+var _erg: Container
 var _nummer := 1
 
 func baue() -> void:
@@ -19,10 +19,10 @@ func baue() -> void:
 		eltern.append({"sorte": s, "genom": s.erbgut()})
 	add_child(kopf("Zucht"))
 	add_child(text("Kreuze zwei Linien und sieh dir an, wie verschieden die Samen werden. Hier darfst du hunderte Pflanzen ziehen, zu Hause nur drei.", LEISE))
-	_wahl = stil.stapel(12)
-	add_child(_wahl)
-	_erg = stil.stapel(12)
-	add_child(_erg)
+	var t := zwei(self, 0.46)
+	_wahl = t[0]
+	_erg = t[1]
+	if breit: kasten(_erg, "Ergebnis").add_child(text("Hier stehen nach dem Kreuzen die Verteilung, der Duft und die drei besten Samen.", LEISE))
 	_eltern()
 
 func _eltern() -> void:

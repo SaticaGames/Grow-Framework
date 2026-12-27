@@ -65,16 +65,14 @@ static func wuerfle(saat: int, wunsch := {}) -> Dictionary:
 
 # --- Mitschreiben --------------------------------------------------------------------------
 var plan := {}
-var figur := "balduin"
 var wochen := []          # [{"woche", "phase", "hoehe", "licht", ..., "satz", "was"}]
 var ende := {}
 var _alt := {"n": 0, "l": 0.0}
 var _war_bluete := false
 var _gesagt := {}
 
-func fange_an(p: Dictionary, wer := "balduin") -> void:
+func fange_an(p: Dictionary) -> void:
 	plan = p
-	figur = wer
 	wochen = []
 	ende = {}
 	_alt = {"n": 0, "l": 0.0}
@@ -152,12 +150,12 @@ static func ohne(p: Dictionary, id: String) -> Dictionary:
 	return q
 
 # In einem Rutsch, ohne Bilder. Für Tests und den Vergleich mit den Studien.
-static func rechne(wo: Node, p: Dictionary, wer := "balduin") -> GrowBericht:
+static func rechne(wo: Node, p: Dictionary) -> GrowBericht:
 	var war: float = GrowZeit.minute
 	var l := GrowLauf.new()
 	wo.add_child(l)
 	var b := GrowBericht.new()
-	b.fange_an(p, wer)
+	b.fange_an(p)
 	l.beginne(p)
 	while not l.fertig:
 		l.stunde_weiter()

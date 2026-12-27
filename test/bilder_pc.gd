@@ -1,0 +1,88 @@
+extends Node
+# Bilder von jeder Seite in PC-Größe, mit Beispieldaten. Fenstergröße über --resolution.
+# Aufruf: xvfb-run ... godot --resolution 1600x900 test/bilder_pc.tscn [-- seite seite ...]
+var g: GrowProgramm
+var nur := OS.get_cmdline_user_args()
+func will(n: String) -> bool: return nur.is_empty() or n in nur
+func _ready() -> void:
+	DirAccess.make_dir_recursive_absolute("/tmp/b/pc")
+	g = load("res://programm.tscn").instantiate()
+	add_child(g)
+	g._bereit = false
+	await _warte(4)
+	var hh := GrowTagebuch.heute()
+	var tb: ProgTagebuch = g.seiten.tagebuch
+	var b := tb.buch
+	b.pflanzen.clear()
+	var p1 := b.neue("Links hinten", "Testsorte", false, 11.0, "Erde", 9.0, 75)
+	for i in [70, 63, 56, 49, 42]: GrowTagebuch.fest = hh - i; b.trage_ein(p1, "hoehe", 90.0 - i)
+	GrowTagebuch.fest = hh - 30; b.trage_ein(p1, "bluete")
+	for i in [9, 6, 3]: GrowTagebuch.fest = hh - i; b.trage_ein(p1, "giessen", 1.5)
+	GrowTagebuch.fest = hh - 1; b.trage_ein(p1, "notiz", 0.0, "Untere Blätter werden etwas heller.")
+	GrowTagebuch.fest = -1
+	GrowFall.eroeffne(p1, "staunaesse", ["staunaesse", "wurzelfaeule"], hh - 6)
+	b.neue("Rechts", "", true, 7.0, "Kokos", 10.0, 9)
+	b.neue("Fensterbank", "Testsorte 2", true, 5.0, "Erde", 9.0, 34)
+	for q in [["Erste", 41.0, 110], ["Zweite", 28.0, 95]]:
+		var f := b.neue(q[0], "", false, 11.0, "Erde", 9.0, q[2] + 20)
+		f.ende = hh - 20; f.wie = "ernte"; f.bluete = hh - 85
+		b.trage_ein(f, "trocken", q[1])
+	tb.geaendert.emit()
+	if will("tagebuch"):
+		g.zeige("tagebuch"); tb.liste(); await _bild("01_tagebuch")
+		tb.zeige(1); await _bild("02_pflanze")
+	if will("hilfe"):
+		g.zeige("diagnose"); g.seiten.diagnose.fuer(p1); await _bild("03_diagnose")
+		g.seiten.diagnose.d.antworte("haengt_schwer", true); g.seiten.diagnose._weiter(); await _bild("04_frage")
+		for i in 14:
+			var q: GrowDiagnose = g.seiten.diagnose.d
+			if q.sicher() or q.naechste_frage() == "": break
+			q.antworte(q.naechste_frage(), false)
+		g.seiten.diagnose._weiter(); await _bild("05_befund")
+		g.seiten.diagnose.plan("staunaesse"); await _bild("06_plan")
+		g.zeige("reife"); g.seiten.reife.fuer(p1); await _bild("07_reife")
+		g.zeige("rat"); await _bild("08_rat")
+		g.seiten.rat._frage("umstellen"); await _bild("09_rat2")
+	if will("wissen"):
+		g.zeige("nachschlag"); await _bild("10_wissen")
+		g.seiten.nachschlag._suche("spinmilben"); await _bild("11_wissen2")
+		for x in [["Beldia vom Markt", "Marokko", "Platte", "Hellblond", 5], ["Khardala", "Marokko", "Platte", "Goldbraun", 4], ["Drittes", "Marokko", "Brocken", "Rotbraun", 3], ["Mein erstes Ei", "Eigener Anbau", "Ei", "Dunkelbraun", 6], ["Static", "USA", "Loses Sift", "Hellblond", 5]]: g.seiten.harzbuch.harz.neues({"name": x[0], "land": x[1], "form": x[2], "farbe": x[3], "sterne": x[4], "erhalten": hh - 40, "her": {"sorte": "Testsorte", "pflanze": "Erste", "methode": "Trockensieb", "ein": 30.0, "raus": 3.6} if x[1] == "Eigener Anbau" else {}})
+		g.zeige("harzbuch"); g.seiten.harzbuch.liste(); await _bild("12_harz")
+		g.seiten.harzbuch.zeige(4); await _bild("13_stueck")
+		g.seiten.harzbuch.formular({}); await _bild("14_harzform")
+		g.seiten.harzbuch._seite = "arten"; g.seiten.harzbuch.liste(); await _bild("15_arten")
+		g.seiten.harzbuch.art("beldia"); await _bild("16_art")
+	if will("rechner"):
+		g.zeige("rechner"); await _bild("17_rechner")
+	if will("zelt"):
+		g.zeige("pflanze")
+		var p: ProgPflanze = g.seiten.pflanze
+		seed(3)
+		p.tempo = 0.0
+		p.neue_pflanze("white_widow"); p.tempo = 0.0
+		for h in 24 * 78: p.sim.stunde()
+		p.p().bekomme_plage("spinnmilben", 0.12)
+		for h in 24 * 4: p.sim.stunde()
+		var i := 18
+		for r in ProgPflanze.REITER:
+			p.zeige(r[0]); await _bild("%d_zelt_%s" % [i, r[0]])
+			i += 1
+	if will("labor"):
+		g.zeige("bericht"); await _bild("30_berichte")
+		var be: ProgBericht = g.seiten.bericht
+		for x in [[30.0, "lampe"], [42.0, "lampe"], [12.0, "draussen"]]: be.grows.dazu({"gramm": x[0], "wo": x[1], "pflanzen": 3, "m2": 1.0, "watt": 200, "tage": 100, "probleme": ["zuviel_wasser"], "stufe": 0, "lehre": "Weniger gießen."})
+		be.uebersicht(); await _bild("31_berichte2")
+		be.formular({}); await _bild("32_formular")
+		be.starte(1052)
+		while be.bericht == null or be.bericht.ende.is_empty(): await get_tree().process_frame
+		await _warte(6); await _bild("33_bericht")
+		be.uebersicht()
+		g.zeige("versuch"); await _bild("34_versuch")
+		g.seiten.versuch.zahl = 1; await g.seiten.versuch._los(); await _warte(3); await _bild("35_versuch2")
+		g.zeige("zucht"); g.seiten.zucht._kreuze(); await _bild("36_zucht")
+	get_tree().quit()
+func _warte(n: int) -> void: for i in n: await get_tree().process_frame
+func _bild(n: String) -> void:
+	await get_tree().create_timer(0.5).timeout
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("/tmp/b/pc/%s.png" % n)

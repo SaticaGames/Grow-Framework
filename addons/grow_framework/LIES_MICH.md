@@ -1,13 +1,24 @@
-# Grow Framework 4.2
+# Grow Framework 4.3
 
 Anbau, Zucht und Haschisch als Addon für Godot 4.3 oder neuer. Es braucht nichts aus einem
 anderen Spiel. Die Recherche dahinter steht in `PFLANZE.md`.
+
+## Neu in 4.3
+
+Nur im Programm (`addons/grow_programm`) und in der Berichte-Vorlage, für Spiele ändert sich nichts.
+
+- **Anordnung am PC:** Leiste links mit allen Seiten und den eigenen Pflanzen, Inhalt in bis zu drei
+  Spalten (`ProgSpalten`), Auswahl neben dem Ergebnis. Esc, Strg+F und F11. Handy wie bisher.
+- **Aussehen an einer Stelle** (`ProgAussehen`): Farben, Schrift, Maße, Kästen, Knöpfe. Anleitung in
+  `addons/grow_programm/UI.md`.
+- **Berichte nur noch mit Balduin.** `GrowBericht.fange_an(plan)` hat keinen zweiten Wert mehr.
+- `ProgKammer` rückt so weit weg, dass auch runtergebundene Pflanzen ganz im Bild sind.
 
 ## Neu in 4.2
 
 - **Grow-Berichte** (`GrowBericht`, `GrowLauf`, `ProgBericht`): ein erfundener Grower mit Gewohnheiten
   und Fehlern, eine gerechnete Pflanze, Woche für Woche mit Bild. Gleiche Nummer, gleicher Bericht.
-- **Drei Figuren** (`GrowFigur`): Balduin Knaster, Bruno und Xill, je fünf Mienen und eigene Sätze.
+- **Figur** (`GrowFigur`): Balduin Knaster mit fünf Mienen. Er sagt nur Fakten.
 - **Film-Vorlage** `filme/bericht.tscn` (`FilmBericht`) macht aus jeder Nummer ein Reel.
 - **Problemlöser** (`GrowFall`): Aus der Diagnose wird ein Plan im Tagebuch mit Schritten, Terminen und
   Nachkontrolle. Hilft es nicht, kommt die nächste Vermutung. Das Modell rechnet vor, was Handeln bringt.

@@ -98,7 +98,8 @@ static func menge(p: Dictionary) -> Array:
 
 
 # --- Was heute ansteht: [[Stufe 1..3, Text], ...] --------------------------------------------
-func heute_dran(p: Dictionary) -> Array:
+# ohne_plan: Der Plan steht schon daneben, dann nicht noch einmal.
+func heute_dran(p: Dictionary, ohne_plan := false) -> Array:
 	var l := []
 	var h := heute()
 	if int(p.ende) >= 0:
@@ -108,7 +109,7 @@ func heute_dran(p: Dictionary) -> Array:
 	var b := bluetetag(p)
 	# Ein laufender Plan geht vor.
 	var f := GrowFall.fall(p)
-	if not f.is_empty():
+	if not f.is_empty() and not ohne_plan:
 		var wo: String = GrowDiagnose.URSACHEN[f.ursache].name
 		if GrowFall.soll_pruefen(f, h): l.append([3, "%s: Ist es besser geworden? Schau nach und antworte." % wo])
 		for x in GrowFall.faellig(f, h).slice(0, 2): l.append([2, "%s: %s" % [wo, x.text]])
